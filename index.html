@@ -290,7 +290,7 @@
             <button id="btnResetBaseline" class="text-xs text-white/80 hover:text-[#C5A47E] underline cursor-pointer">重設回 2026/12/28 基準</button>
           </div>
           <p class="text-xs text-white/90 leading-relaxed">
-            每週一只要將最新的郵件匯出檔（CSV）或排程表（Excel）直接丟到對話中，我就能自動解析並幫你更新這份看板網站與週報簡報。你也可以在這裡記錄每次更新重點或匯入／匯出 JSON 備份。
+            每週只要上傳最新的「州巧日程表」（含「排程總表」工作表的 .xlsx / .xls / .csv），網站就會在你的瀏覽器本地自動解析並更新樣品／量產看板與稽核警示。
           </p>
           <div class="space-y-2">
             <textarea id="updateLogInput" rows="2" placeholder="輸入本週更新摘要（例如：2027/01/04 收到客人確認，ORW 44OU 已安排寄回台灣）…"
@@ -300,33 +300,6 @@
             </button>
           </div>
           <ul id="updateLogList" class="divide-y divide-white/10 text-xs max-h-48 overflow-y-auto"></ul>
-          <!-- Direct Email Text Paste Auto-Analyzer -->
-          <div class="border-t border-white/10 pt-3.5 mt-3.5 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
-                <i data-lucide="mail" class="w-4 h-4 text-[#C5A47E]"></i>直接貼上 Outlook 郵件內容（自動比對更新）
-              </div>
-              <span class="text-[10px] text-white/70">免轉檔・不限 CSV 大小</span>
-            </div>
-            <textarea id="emailPasteInput" rows="4" placeholder="直接從 Outlook 複製信件主旨＋內文貼到這裡（例：ORW 44OU C080039 已補齊標籤與客戶 PO，預計 1/6 出貨台灣）…"
-                      class="w-full text-xs sm:text-sm p-2.5 border arch-input rounded-lg focus:outline-none"></textarea>
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="btnAnalyzeEmail" class="inline-flex items-center gap-1.5 text-xs font-medium gold-pill-btn px-3.5 py-1.5 cursor-pointer">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>分析郵件並預覽更新
-              </button>
-              <button id="btnClearEmail" class="text-xs text-white/70 hover:text-white underline cursor-pointer">清除</button>
-            </div>
-            <div id="emailMatchBox" class="hidden rounded-xl border border-[#C5A47E]/40 bg-[#2B2E2F] p-3 space-y-2 text-xs">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-bold text-[#C5A47E]" id="emailMatchTitle">找到 0 筆符合項目</span>
-                <button id="btnApplyEmailUpdates" class="inline-flex items-center gap-1 text-[11px] font-bold bg-[#C5A47E] text-[#1A1C1D] rounded-full px-3 py-1 cursor-pointer hover:opacity-90">
-                  確認套用到看板
-                </button>
-              </div>
-              <div id="emailMatchList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
-            </div>
-          </div>
-
         </div>
 
         <!-- JSON Import & Data Quality Audit -->
@@ -334,8 +307,8 @@
           <div class="bg-[#242627] rounded-xl p-4 border border-white/10 shadow-lg space-y-2.5">
             <div id="excelDropZone" class="rounded-xl border-2 border-dashed border-[#C5A47E]/45 bg-[#2B2E2F]/70 p-4 text-center space-y-2 transition cursor-pointer hover:border-[#C5A47E]">
               <i data-lucide="file-spreadsheet" class="w-6 h-6 text-[#C5A47E] mx-auto"></i>
-              <div class="text-xs sm:text-sm font-bold text-white">拖曳或點擊上傳 Excel 排程表（.xlsx / .xls / .csv）</div>
-              <p class="text-[11px] text-white/75">支援「排程總表 Excel」與「大型 Outlook 逗點 CSV（串流解析，支援 50MB+）」；資料全在本地處理不外傳</p>
+              <div class="text-xs sm:text-sm font-bold text-white">拖曳或點擊上傳日程表（.xlsx / .xls / .csv）</div>
+              <p class="text-[11px] text-white/75">本地瀏覽器直接解析「排程總表」，資料不外傳；自動更新樣品／量產看板與稽核警示</p>
               <input id="dropExcelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
               <div id="excelParseResult" class="hidden text-[11px] text-[#86EFAC] bg-[#4ADE80]/15 border border-[#4ADE80]/30 rounded-lg px-2.5 py-1.5 mt-1"></div>
             </div>
@@ -1054,230 +1027,7 @@
       return 'drawing';
     }
 
-    // ===== Streaming Large Outlook Comma-CSV Parser (handles 50MB-200MB+) =====
-    async function parseLargeOutlookCsv(file) {
-      const resEl = document.getElementById('excelParseResult');
-      const mb = (file.size / 1024 / 1024).toFixed(1);
-      if (resEl) {
-        resEl.classList.remove('hidden');
-        resEl.className = 'text-[11px] text-[#FBBF24] bg-[#FBBF24]/15 border border-[#FBBF24]/30 rounded-lg px-2.5 py-1.5 mt-1';
-        resEl.textContent = `正在串流讀取 CSV（${mb} MB）… 0%`;
-      }
-
-      // Detect encoding (UTF-8 vs Big5/CP950 common in Taiwan Outlook CSV)
-      const probeBuf = await file.slice(0, Math.min(file.size, 65536)).arrayBuffer();
-      const probeUtf8 = new TextDecoder('utf-8', { fatal: false }).decode(probeBuf);
-      const badChars = (probeUtf8.match(/\uFFFD/g) || []).length;
-      const encoding = badChars > 10 ? 'big5' : 'utf-8';
-      const decoder = new TextDecoder(encoding, { fatal: false });
-
-      // Check if first chunk looks like a schedule table (機種 + 專案代碼)
-      if (probeUtf8.includes('機種') && probeUtf8.includes('專案代碼') && file.size < 15 * 1024 * 1024 && typeof XLSX !== 'undefined') {
-        // Fallback to standard SheetJS schedule table parser
-        const buf = await file.arrayBuffer();
-        const wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
-        return wb;
-      }
-
-      const allItems = [
-        ...(state.sampleItems || []).map(it => ({ ...it, _kind: 'sample' })),
-        ...(state.mpItems || []).map(it => ({ ...it, _kind: 'mp' })),
-      ];
-      // Precompile matchers for fast scanning
-      const matchers = allItems.map(it => {
-        const m1 = (it.title || '').match(/(ORW|MGX|EIA|OCP)[^\s]*\s*(\d{2,4}(?:OU|RU|W)?)/i);
-        return {
-          it,
-          code: (it.code && it.code !== 'NA') ? it.code.toUpperCase() : '',
-          p1: m1 ? m1[1].toUpperCase() : '',
-          p2: m1 ? m1[2].toUpperCase().replace(/[^0-9A-Z]/g, '') : '',
-        };
-      });
-
-      const bestByKey = new Map();
-      const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks -> tiny memory footprint
-      let offset = 0;
-      let remainder = '';
-      let rowsScanned = 0;
-      let hitEmails = 0;
-
-      // Helper to split a single CSV record respecting quotes
-      function splitCsvFields(line) {
-        const out = [];
-        let cur = '';
-        let inQ = false;
-        for (let i = 0; i < line.length; i++) {
-          const ch = line[i];
-          if (ch === '"') {
-            if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
-            else inQ = !inQ;
-          } else if (ch === ',' && !inQ) {
-            out.push(cur);
-            cur = '';
-          } else {
-            cur += ch;
-          }
-        }
-        out.push(cur);
-        return out;
-      }
-
-      function processRecord(rec) {
-        if (!rec || rec.length < 4) return;
-        rowsScanned++;
-        if (rowsScanned === 1 && /主旨|Subject/i.test(rec.slice(0, 80))) return; // skip header
-
-        const upper = rec.toUpperCase();
-        // Quick coarse filter before running full per-item matching
-        if (!/(C0800\d\d|ORW|MGX|EIA|OCP)/.test(upper)) return;
-
-        const fields = splitCsvFields(rec);
-        const subject = (fields[0] || '').trim().replace(/\s+/g, ' ');
-        const body = (fields[1] || fields.slice(1).join(' ')).trim().replace(/\s+/g, ' ');
-        const compact = (subject + ' ' + body).toUpperCase().replace(/\s+/g, '');
-        const snippet = [subject ? `主旨：${subject}` : '', body.slice(0, 120)].filter(Boolean).join('｜').slice(0, 180);
-
-        let matchedAny = false;
-        for (const m of matchers) {
-          let hitBy = '';
-          if (m.code && upper.includes(m.code)) {
-            hitBy = m.code;
-          } else if (m.p1 && m.p2 && upper.includes(m.p1) && (upper.includes(m.p2) || compact.includes(m.p1 + m.p2))) {
-            hitBy = `${m.p1} ${m.p2}`;
-          }
-          if (!hitBy) continue;
-          matchedAny = true;
-          const key = `${m.it._kind}-${m.it.id}`;
-          const hint = detectStatusFromEmail(subject + ' ' + body.slice(0, 400));
-          const prev = bestByKey.get(key);
-          // Keep the record with clearest status signal or latest encountered
-          const score = hint.status ? (hint.status === 'hold' ? 3 : 2) : 1;
-          if (!prev || score >= prev.score) {
-            bestByKey.set(key, {
-              kind: m.it._kind,
-              id: m.it.id,
-              title: m.it.title,
-              code: m.it.code,
-              matchedBy: hitBy,
-              curStatus: m.it.status,
-              newStatus: hint.status || m.it.status,
-              newTag: hint.tag || m.it.tag || '',
-              snippet,
-              score,
-              hits: (prev ? prev.hits : 0) + 1,
-            });
-          } else if (prev) {
-            prev.hits += 1;
-          }
-        }
-        if (matchedAny) hitEmails++;
-      }
-
-      // Quote-aware record splitter across 2MB chunks
-      let inQuotes = false;
-      let curRec = '';
-
-      while (offset < file.size) {
-        const end = Math.min(offset + CHUNK_SIZE, file.size);
-        const buf = await file.slice(offset, end).arrayBuffer();
-        const isLast = end >= file.size;
-        const text = remainder + decoder.decode(buf, { stream: !isLast });
-        remainder = '';
-
-        let recStart = 0;
-        for (let i = 0; i < text.length; i++) {
-          const ch = text[i];
-          if (ch === '"') {
-            if (inQuotes && text[i + 1] === '"') {
-              i++;
-            } else {
-              inQuotes = !inQuotes;
-            }
-          } else if (!inQuotes && (ch === '\n' || ch === '\r')) {
-            const part = text.slice(recStart, i);
-            curRec += part;
-            if (curRec.trim()) processRecord(curRec);
-            curRec = '';
-            if (ch === '\r' && text[i + 1] === '\n') i++;
-            recStart = i + 1;
-          }
-        }
-        curRec += text.slice(recStart);
-        offset = end;
-
-        // Guard against runaway unclosed quotes in malformed CSV (> 1MB single record)
-        if (curRec.length > 1024 * 1024) {
-          processRecord(curRec.slice(0, 8000));
-          curRec = '';
-          inQuotes = false;
-        }
-
-        const pct = Math.min(100, Math.round((offset / file.size) * 100));
-        if (resEl) {
-          resEl.textContent = `串流掃描 CSV（${mb} MB，${encoding.toUpperCase()}）：${pct}%｜已掃 ${rowsScanned} 封信、命中 ${hitEmails} 封專案信`;
-        }
-        // Yield to UI so browser stays responsive
-        await new Promise(r => setTimeout(r, 0));
-      }
-      if (curRec.trim()) processRecord(curRec);
-
-      pendingEmailUpdates = Array.from(bestByKey.values());
-      const box = document.getElementById('emailMatchBox');
-      const listEl = document.getElementById('emailMatchList');
-      const titleEl = document.getElementById('emailMatchTitle');
-
-      // Switch to 週一更新與稽核 tab so user immediately sees the preview box
-      document.querySelectorAll('.tab-btn').forEach(b => {
-        if (b.dataset.tab === 'updates') b.click();
-      });
-
-      if (box) box.classList.remove('hidden');
-      if (pendingEmailUpdates.length === 0) {
-        if (titleEl) titleEl.textContent = `掃描 ${rowsScanned} 封信件，未比對到專案代碼／機種`;
-        if (listEl) listEl.innerHTML = '<div class="text-white/75 text-[11px]">請確認 CSV 內是否包含 C0800xx、ORW、MGX、EIA 或 OCP 關鍵字。</div>';
-        if (resEl) {
-          resEl.className = 'text-[11px] text-[#FBBF24] bg-[#FBBF24]/15 border border-[#FBBF24]/30 rounded-lg px-2.5 py-1.5 mt-1';
-          resEl.textContent = `已掃描 ${rowsScanned} 封信（${mb} MB），未找到符合看板專案的紀錄。`;
-        }
-        showToast(`CSV 掃描完成（${rowsScanned} 封），未命中專案項目`);
-        return null;
-      }
-
-      const stLabel = { hold: '滯留/待決', drawing: '等圖面', wip: '製作/進行中', done: '已完成', closed: '已結案', active: '量產進行中', planned: '首批規劃' };
-      if (titleEl) titleEl.textContent = `CSV 掃描完成：命中 ${pendingEmailUpdates.length} 個專案（共 ${hitEmails} 封相關信）`;
-      if (listEl) {
-        listEl.innerHTML = pendingEmailUpdates.map((u, idx) => `
-          <label class="flex items-start gap-2 rounded-lg bg-[#242627] border border-white/10 p-2 cursor-pointer">
-            <input type="checkbox" data-email-idx="${idx}" checked class="mt-0.5 accent-[#C5A47E]" />
-            <div class="flex-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-bold text-white">${u.title}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-white text-black font-bold">${u.kind === 'mp' ? '量產' : '樣品'}</span>
-                <span class="text-[10px] text-[#C5A47E]">命中 ${u.hits} 封（${u.matchedBy}）</span>
-                <span class="text-[10px] text-white/80">→ ${stLabel[u.newStatus] || u.newStatus}</span>
-              </div>
-              <div class="text-[11px] text-white/75 truncate mt-0.5">${u.snippet}</div>
-            </div>
-          </label>
-        `).join('');
-      }
-      if (resEl) {
-        resEl.className = 'text-[11px] text-[#86EFAC] bg-[#4ADE80]/15 border border-[#4ADE80]/30 rounded-lg px-2.5 py-1.5 mt-1';
-        resEl.textContent = `CSV 串流解析完成：共 ${rowsScanned} 封信（${mb} MB，${encoding.toUpperCase()}）→ 命中 ${pendingEmailUpdates.length} 個看板項目，請於下方預覽區按「確認套用到看板」。`;
-      }
-      showToast(`CSV 掃描完成：命中 ${pendingEmailUpdates.length} 個項目，請確認套用`);
-      return null;
-    }
-
     function parseJochuExcelFile(file) {
-      const isCsv = /\.csv$/i.test(file.name);
-      if (isCsv) {
-        parseLargeOutlookCsv(file).catch(err => {
-          console.error(err);
-          showToast('CSV 串流解析失敗，請確認檔案格式');
-        });
-        return;
-      }
       if (typeof XLSX === 'undefined') {
         showToast('Excel 解析元件尚未載入，請確認網路連線');
         return;
@@ -1294,15 +1044,7 @@
           // Find header row containing '機種' and '專案代碼'
           let hdrIdx = rows.findIndex(r => r.some(c => String(c).includes('機種')) && r.some(c => String(c).includes('專案代碼')));
           if (hdrIdx < 0) {
-            if (/\.csv$/i.test(file.name)) {
-              const rawText = rows.map(r => r.join(' ')).join('\n');
-              const ta = document.getElementById('emailPasteInput');
-              if (ta) ta.value = rawText.slice(0, 60000);
-              const matched = analyzeEmailText(rawText);
-              showToast(`偵測為郵件 CSV，已自動比對 ${matched} 筆專案項目`);
-              return;
-            }
-            showToast(`找不到「機種／專案代碼」表頭（工作表：${sheetName}）`);
+            showToast(`格式不符：請上傳含「機種」與「專案代碼」表頭的日程表（目前工作表：${sheetName}）`);
             return;
           }
           const hdr = rows[hdrIdx].map(c => String(c).replace(/\r?\n/g, ' ').trim());
@@ -1477,148 +1219,6 @@
       e.preventDefault();
       dz.classList.remove('border-[#C5A47E]', 'bg-[#C5A47E]/10');
       if (e.dataTransfer.files[0]) parseJochuExcelFile(e.dataTransfer.files[0]);
-    });
-
-
-    // ===== Direct Email Text Paste Auto-Analyzer =====
-    let pendingEmailUpdates = [];
-
-    function detectStatusFromEmail(txt) {
-      const t = txt.toLowerCase();
-      if (/(滯留|卡關|缺標籤|未提po|缺po|missing po|紅燈|暫停|hold|異常)/.test(t)) return { status: 'hold', tag: '紅燈' };
-      if (/(已出貨|已寄出|完成|ok|close|shipped|承認)/.test(t) && !/(尚未|未完成|待確認|製作中|延遲)/.test(t)) return { status: 'done', tag: '已完成' };
-      if (/(等圖|待圖|waiting drawing)/.test(t)) return { status: 'drawing', tag: '等圖面' };
-      if (/(製作中|拆圖|備料|下料|配重|焊接|安排出貨|預計)/.test(t)) return { status: 'wip', tag: '進行中' };
-      return { status: '', tag: '' };
-    }
-
-    function extractSnippet(fullText, needle) {
-      const lines = fullText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const hitLine = lines.find(l => l.toUpperCase().includes(needle.toUpperCase()));
-      if (hitLine) return hitLine.slice(0, 140);
-      return (lines[0] || '').slice(0, 140);
-    }
-
-    function analyzeEmailText(raw) {
-      const txt = (raw || '').trim();
-      const box = document.getElementById('emailMatchBox');
-      const listEl = document.getElementById('emailMatchList');
-      const titleEl = document.getElementById('emailMatchTitle');
-      if (!txt) {
-        showToast('請先貼上郵件主旨或內文');
-        return 0;
-      }
-      const upper = txt.toUpperCase();
-      const allItems = [
-        ...(state.sampleItems || []).map(it => ({ ...it, _kind: 'sample' })),
-        ...(state.mpItems || []).map(it => ({ ...it, _kind: 'mp' })),
-      ];
-      pendingEmailUpdates = [];
-      const seenKey = new Set();
-
-      allItems.forEach(it => {
-        const key = `${it._kind}-${it.id}`;
-        let matchedBy = '';
-        if (it.code && it.code !== 'NA' && upper.includes(it.code.toUpperCase())) {
-          matchedBy = it.code;
-        } else {
-          // Try normalized model tokens like "ORW 44OU", "MGX 762", "EIA 750"
-          const m1 = (it.title || '').match(/(ORW|MGX|EIA|OCP)[^\s]*\s*(\d{2,4}(?:OU|RU|W)?)/i);
-          if (m1) {
-            const p1 = m1[1].toUpperCase();
-            const p2 = m1[2].toUpperCase().replace(/[^0-9A-Z]/g, '');
-            const compact = upper.replace(/\s+/g, '');
-            if (upper.includes(p1) && (upper.includes(p2) || compact.includes(p1 + p2))) {
-              matchedBy = `${m1[1]} ${m1[2]}`;
-            }
-          }
-        }
-        if (matchedBy && !seenKey.has(key)) {
-          seenKey.add(key);
-          const snippet = extractSnippet(txt, matchedBy);
-          const hint = detectStatusFromEmail(snippet + ' ' + txt.slice(0, 300));
-          pendingEmailUpdates.push({
-            kind: it._kind,
-            id: it.id,
-            title: it.title,
-            code: it.code,
-            matchedBy,
-            curStatus: it.status,
-            newStatus: hint.status || it.status,
-            newTag: hint.tag || it.tag || '',
-            snippet,
-          });
-        }
-      });
-
-      box.classList.remove('hidden');
-      if (pendingEmailUpdates.length === 0) {
-        titleEl.textContent = '未自動比對到現有專案代碼／機種';
-        listEl.innerHTML = '<div class="text-white/75 text-[11px]">請確認內文是否包含專案代碼（如 C080039、C080022）或機型（如 ORW 44OU、MGX 762）。</div>';
-        return 0;
-      }
-
-      const stLabel = { hold: '滯留/待決', drawing: '等圖面', wip: '製作/進行中', done: '已完成', closed: '已結案', active: '量產進行中', planned: '首批規劃' };
-      titleEl.textContent = `找到 ${pendingEmailUpdates.length} 筆符合項目（可勾選套用）`;
-      listEl.innerHTML = pendingEmailUpdates.map((u, idx) => `
-        <label class="flex items-start gap-2 rounded-lg bg-[#242627] border border-white/10 p-2 cursor-pointer">
-          <input type="checkbox" data-email-idx="${idx}" checked class="mt-0.5 accent-[#C5A47E]" />
-          <div class="flex-1 min-w-0">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="font-bold text-white">${u.title}</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-white text-black font-bold">${u.kind === 'mp' ? '量產' : '樣品'}</span>
-              <span class="text-[10px] text-[#C5A47E]">命中：${u.matchedBy}</span>
-              <span class="text-[10px] text-white/80">→ ${stLabel[u.newStatus] || u.newStatus}</span>
-            </div>
-            <div class="text-[11px] text-white/75 truncate mt-0.5">${u.snippet}</div>
-          </div>
-        </label>
-      `).join('');
-      return pendingEmailUpdates.length;
-    }
-
-    document.getElementById('btnAnalyzeEmail').addEventListener('click', () => {
-      analyzeEmailText(document.getElementById('emailPasteInput').value);
-    });
-    document.getElementById('btnClearEmail').addEventListener('click', () => {
-      document.getElementById('emailPasteInput').value = '';
-      document.getElementById('emailMatchBox').classList.add('hidden');
-      pendingEmailUpdates = [];
-    });
-    document.getElementById('btnApplyEmailUpdates').addEventListener('click', () => {
-      const checks = Array.from(document.querySelectorAll('#emailMatchList input[type="checkbox"]:checked'));
-      if (checks.length === 0) {
-        showToast('請至少勾選 1 筆項目');
-        return;
-      }
-      const today = new Date().toISOString().slice(0, 10).replace(/-/g, '/');
-      let applied = 0;
-      const names = [];
-      checks.forEach(ch => {
-        const u = pendingEmailUpdates[Number(ch.dataset.emailIdx)];
-        if (!u) return;
-        const arr = u.kind === 'mp' ? state.mpItems : state.sampleItems;
-        const target = (arr || []).find(it => it.id === u.id);
-        if (target) {
-          if (u.kind === 'sample' && u.newStatus && ['hold', 'drawing', 'wip', 'done'].includes(u.newStatus)) {
-            target.status = u.newStatus;
-            if (u.newTag) target.tag = u.newTag;
-          }
-          target.notes = `[郵件 ${today}] ${u.snippet}` + (target.notes ? `｜原註：${target.notes}` : '');
-          names.push(u.code && u.code !== 'NA' ? u.code : u.matchedBy);
-          applied++;
-        }
-      });
-      if (applied > 0) {
-        state.lastUpdated = today;
-        state.logs = [{ date: today, text: `貼上郵件更新 ${applied} 筆項目（${names.slice(0, 5).join('、')}${names.length > 5 ? ' 等' : ''}）` }, ...(state.logs || [])];
-        saveState();
-        renderAll();
-        document.getElementById('emailMatchBox').classList.add('hidden');
-        document.getElementById('emailPasteInput').value = '';
-        pendingEmailUpdates = [];
-        showToast(`已透過郵件更新 ${applied} 筆看板卡片`);
-      }
     });
 
     // Init
