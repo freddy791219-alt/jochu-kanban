@@ -566,7 +566,7 @@
     };
 
     const SAMPLE_COLS = [
-      { id: 'hold', title: '滯留／待決', headerBg: 'bg-[#C5A47E]', colBg: 'bg-red-50/70', badgeText: 'text-[#C5A47E]', leftBar: 'bg-[#C5A47E]', tagCls: 'bg-[#C5A47E] text-white' },
+      { id: 'hold', title: '滯留／待決', headerBg: 'bg-[#F87171]', colBg: 'bg-[#2B1A1C]', badgeText: 'text-black', leftBar: 'bg-[#F87171]', tagCls: 'bg-[#FCA5A5] text-[#450A0A]' },
       { id: 'drawing', title: '等圖面／待開工', headerBg: 'bg-slate-600', colBg: 'bg-slate-100/80', badgeText: 'text-white/95', leftBar: 'bg-slate-500', tagCls: 'bg-slate-600 text-white' },
       { id: 'wip', title: '製作／備料／拆圖', headerBg: 'bg-[#1D63B8]', colBg: 'bg-blue-50/70', badgeText: 'text-[#C5A47E]', leftBar: 'bg-[#1D63B8]', tagCls: 'bg-[#1D63B8] text-white' },
       { id: 'done', title: '已完成／已出貨', headerBg: 'bg-[#4ADE80]', colBg: 'bg-[#18241E]', badgeText: 'text-[#166534]', leftBar: 'bg-[#4ADE80]', tagCls: 'bg-[#86EFAC] text-[#052E16]' }
@@ -686,7 +686,7 @@
           <div class="rounded-xl overflow-hidden border border-white/10 shadow-lg ${col.colBg} flex flex-col">
             <div class="${col.headerBg} text-[#111827] px-3 py-2 flex items-center justify-between">
               <span class="text-xs sm:text-sm font-bold tracking-tight">${col.title}</span>
-              <span class="bg-white/85 ${col.badgeText} text-[11px] font-bold px-2 py-0.5 rounded-full min-w-[24px] text-center">${colItems.length}</span>
+              <span class="bg-white text-black text-[11px] font-bold px-2 py-0.5 rounded-full min-w-[24px] text-center">${colItems.length}</span>
             </div>
             <div class="kanban-col-body p-2.5 space-y-2" data-track="${track}" data-status="${col.id}">
               ${colItems.length === 0 ? `<div class="text-center text-xs text-white/70 py-8 border border-dashed border-white/15 rounded-lg">拖曳卡片至此</div>` :
