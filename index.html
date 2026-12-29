@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Oswald:wght@400;500;600&display=swap');
@@ -512,7 +513,7 @@
   <div id="toast" class="fixed bottom-4 right-4 bg-[#C5A47E] text-[#1A1A1A] font-semibold text-xs px-4 py-2.5 rounded-full shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
 
   <script>
-    const STORAGE_KEY = 'jochu_kanban_state_v1';
+    const STORAGE_KEY = 'jochu_kanban_state_v4';
 
     const BASELINE_DATA = {
       lastUpdated: '2026/12/28',
@@ -521,34 +522,34 @@
       ],
       sampleItems: [
         // MGX (5 done)
-        { id: 's-mgx-1', series: 'MGX', priority: 'P1', title: 'MGX V1.2 762×52RU 白', code: 'C080022', ms: 'MS2607059 / GP260717002', qty: '1 台', date: '2026/9/16 完成', status: 'done', tag: 'OK', notes: '地震 OK、運輸測試已完成(11/19測出)，已回廠可請款。' },
-        { id: 's-mgx-2', series: 'MGX', priority: 'P2', title: 'MGX V1.1 600×48RU 黑', code: 'C080026', ms: 'GP260907005', qty: '1 台', date: '2026/12/10 可出 (1/18荷重)', status: 'done', tag: '', notes: '地震測試取消，目前尚無用途。' },
-        { id: 's-mgx-3', series: 'MGX', priority: 'P3', title: 'MGX V1.1 600×48RU 黑', code: 'C080026', ms: 'MS2608075 / GP260812015', qty: '1 台', date: '2026/12/4 可出', status: 'done', tag: '', notes: 'UL 測試 12/4–12/11（中壢 LAB 需重新配重）。' },
-        { id: 's-mgx-4', series: 'MGX', priority: 'P4', title: 'MGX V1.2 600×48RU 黑', code: 'C080023', ms: 'MS2607206 / GP260826006', qty: '1 台', date: '2026/12/23 出貨', status: 'done', tag: '出貨', notes: '檢驗 11/30、12/10；已於 12/23 出貨。' },
-        { id: 's-mgx-5', series: 'MGX', priority: 'P5', title: 'MGX V1.2 NVL8 600×48RU', code: 'C080032', ms: 'MS2608168 / GP260901007', qty: '1 台', date: '2026/12/23 出貨', status: 'done', tag: '出貨', notes: '設變 10/20，檢驗 12/15、12/17；12/23 已出貨。' },
+        { id: 's-mgx-1', series: 'MGX', priority: 'P1', title: 'MGX V1.2 762×52RU 白', code: 'C080022', ms: 'MS2607059 / GP260717002', qty: '1 台', date: '2026/9/16 完成', status: 'done', tag: '已完成', notes: '地震 OK、運輸測試已完成(11/19測出)，已回廠可請款。' },
+        { id: 's-mgx-2', series: 'MGX', priority: 'P2', title: 'MGX V1.1 600×48RU 黑', code: 'C080026', ms: 'GP260907005', qty: '1 台', date: '2026/12/10 可出 (1/18荷重)', status: 'done', tag: '已完成', notes: '地震測試取消，目前尚無用途。' },
+        { id: 's-mgx-3', series: 'MGX', priority: 'P3', title: 'MGX V1.1 600×48RU 黑', code: 'C080026', ms: 'MS2608075 / GP260812015', qty: '1 台', date: '2026/12/4 可出', status: 'done', tag: '已完成', notes: 'UL 測試 12/4–12/11（中壢 LAB 需重新配重）。' },
+        { id: 's-mgx-4', series: 'MGX', priority: 'P4', title: 'MGX V1.2 600×48RU 黑', code: 'C080023', ms: 'MS2607206 / GP260826006', qty: '1 台', date: '2026/12/23 出貨', status: 'done', tag: '12/23已出貨', notes: '檢驗 11/30、12/10；已於 12/23 出貨。' },
+        { id: 's-mgx-5', series: 'MGX', priority: 'P5', title: 'MGX V1.2 NVL8 600×48RU', code: 'C080032', ms: 'MS2608168 / GP260901007', qty: '1 台', date: '2026/12/23 出貨', status: 'done', tag: '12/23已出貨', notes: '設變 10/20，檢驗 12/15、12/17；12/23 已出貨。' },
         // EIA (12)
-        { id: 's-eia-1', series: 'EIA', priority: 'P1', title: 'EIA 750×48RU 1200D', code: 'C080033', ms: 'MS2609060 / GP260922004', qty: '3+1+1 台', date: '2026/12/23–24 出貨', status: 'done', tag: '出貨', notes: '001 八德、002–003 美國出貨；越南 10/16 寄出。' },
+        { id: 's-eia-1', series: 'EIA', priority: 'P1', title: 'EIA 750×48RU 1200D', code: 'C080033', ms: 'MS2609060 / GP260922004', qty: '3+1+1 台', date: '2026/12/23–24 出貨', status: 'done', tag: '完成', notes: '001 八德、002–003 美國出貨；越南 10/16 寄出。' },
         { id: 's-eia-2', series: 'EIA', priority: 'P2', title: 'EIA 600×48RU 1200D', code: 'C080035', ms: 'MS2612102', qty: '2+1 台', date: '2027/1/28 完 · 1/30 出', status: 'wip', tag: '拆圖', notes: '越南／台南組裝；市購 1/15、客供 1/21 預到。' },
         { id: 's-eia-3', series: 'EIA', priority: 'P3', title: 'EIA 800×48RU 1400D', code: 'C080038', ms: 'MS2610077 / GP261020014', qty: '5+1 台', date: '2027/1/22 完 · 1/26 出', status: 'wip', tag: '備料', notes: '越南／台南；客供 1/15、市購 1/19 預到。' },
         { id: 's-eia-4', series: 'EIA', priority: 'P4', title: 'EIA 762×48RU 1219D', code: 'C080048', ms: 'MS2612018', qty: '1 台', date: '2027/2/2 完 · 2/3 出', status: 'wip', tag: '拆圖', notes: '越南／台南組裝；市購與客供 1/26 預到。' },
-        { id: 's-eia-5', series: 'EIA', priority: 'P5', title: 'EIA 750×48RU 1400D', code: 'C080042', ms: '無 MS 單', qty: '2+1 台', date: '2027/1/20 完成', status: 'drawing', tag: '無MS', notes: 'GL 12/11、BOM 12/16；原表檢驗日 12/30 日期倒置。' },
-        { id: 's-eia-6', series: 'EIA', priority: 'P6', title: 'EIA 750×52RU 1200D', code: 'C080034', ms: 'MS2609121 / GP260930004', qty: '配重／下料', date: 'R19 1/4 測 · R20 1/27–31', status: 'wip', tag: '測驗', notes: '12/16 台南地震 OK，1/4 中壢 GR63；R20 筆誤 2023/1/18。' },
+        { id: 's-eia-5', series: 'EIA', priority: 'P5', title: 'EIA 750×48RU 1400D', code: 'C080042', ms: '無 MS 單', qty: '2+1 台', date: '2027/1/20 完成', status: 'drawing', tag: '等圖面', notes: 'GL 12/11、BOM 12/16；原表檢驗日 12/30 日期倒置。' },
+        { id: 's-eia-6', series: 'EIA', priority: '優先級6', title: '優先級6 EIA 750×52RU 1200D', code: 'C080034', ms: 'MS2609121 / GP260930004', qty: '配重／下料', date: '可出 2026/12/14 · 12/27', status: 'wip', tag: '配重中(17:30完成) / 焊接', rdpm: 'Ben/ Eric', notes: '原完成日整格已刪除線故排除；12/16 台南地震 OK，1/4 中壢 GR63。' },
         { id: 's-eia-7', series: 'EIA', priority: 'P7', title: 'EIA 800×52RU 1400D', code: 'C080028', ms: 'MS2608119 / MS2612151', qty: '3 台', date: '尚未填寫', status: 'wip', tag: '拆圖', notes: 'GL 11/17、BOM 12/24，樣品完成日空白。' },
-        { id: 's-eia-8', series: 'EIA', priority: 'P8', title: 'EIA 800×42RU 1400D', code: 'C080037', ms: '無 MS 單', qty: '3 台', date: '2027/2/19 完成', status: 'drawing', tag: '無MS', notes: 'GL 11/18、BOM 12/17；等圖面。' },
-        { id: 's-eia-9', series: 'EIA', priority: 'P9', title: 'EIA 750×42RU 1200D', code: 'NA', ms: '無 MS 單', qty: '1 台', date: '2027/2/26 完成', status: 'drawing', tag: '無MS', notes: 'GL 11/18、BOM 12/24；等圖面。' },
-        { id: 's-eia-10', series: 'EIA', priority: 'P10', title: 'EIA 750×42RU 1400D', code: 'C080030', ms: '無 MS 單', qty: '1 台', date: '2027/3/8 完成', status: 'drawing', tag: '無MS', notes: 'GL 11/13、BOM 12/23；原表筆誤 2026/3/5。' },
-        { id: 's-eia-11', series: 'EIA', priority: 'P11', title: 'EIA 600×42RU 1200D', code: 'C080036', ms: '無 MS 單', qty: '1 台', date: '2027/3/15 完成', status: 'drawing', tag: '無MS', notes: 'GL 11/18、BOM 疑筆誤 2026-01-04；等圖面。' },
-        { id: 's-eia-12', series: 'EIA', priority: 'P12', title: 'EIA 762×52RU 白', code: 'C080027', ms: 'MS2608174 / GP260907006', qty: '2 台', date: '2027/3/22 完成', status: 'drawing', tag: '料已到', notes: '料件 2026/9/30 已到貨；原表檢驗筆誤 2026-02-01。' },
+        { id: 's-eia-8', series: 'EIA', priority: 'P8', title: 'EIA 800×42RU 1400D', code: 'C080037', ms: '無 MS 單', qty: '3 台', date: '2027/2/19 完成', status: 'drawing', tag: '等圖面', notes: 'GL 11/18、BOM 12/17；等圖面。' },
+        { id: 's-eia-9', series: 'EIA', priority: 'P9', title: 'EIA 750×42RU 1200D', code: 'NA', ms: '無 MS 單', qty: '1 台', date: '2027/2/26 完成', status: 'drawing', tag: '等圖面', notes: 'GL 11/18、BOM 12/24；等圖面。' },
+        { id: 's-eia-10', series: 'EIA', priority: '優先級10', title: '優先級10 EIA 750×42RU 1400D', code: 'C080030', ms: '無 MS 單', qty: '1 台', date: '待確認', status: 'drawing', tag: '等圖面', rdpm: 'YC/ Eric', notes: '原完成日整格已刪除線故不顯示；GL 11/13、BOM 12/23。' },
+        { id: 's-eia-11', series: 'EIA', priority: 'P11', title: 'EIA 600×42RU 1200D', code: 'C080036', ms: '無 MS 單', qty: '1 台', date: '2027/3/15 完成', status: 'drawing', tag: '等圖面', notes: 'GL 11/18、BOM 疑筆誤 2026-01-04；等圖面。' },
+        { id: 's-eia-12', series: 'EIA', priority: '優先級12', title: '優先級12 EIA 762×52RU 白', code: 'C080027', ms: 'MS2608174 / GP260907006', qty: '2 台', date: '2027/3/19 完成', status: 'drawing', tag: '等圖面', rdpm: 'YC/ Eric', notes: '原表 2027/3/22 已刪除線故排除，僅留 2027/3/19；料件 2026/9/30 已到貨。' },
         // ORW (6)
-        { id: 's-orw-1', series: 'ORW', priority: 'P1', title: 'ORW(AMD) 44OU 1219D', code: 'C080039', ms: 'MS2609175 / MS2609047', qty: '1+1 台', date: '12/4 完成 · 12/8–16 測', status: 'hold', tag: '紅燈', notes: '郵件 #150：1 台滯留大陸廠近一個月，缺標籤與客人 PO，已詢問是否先寄回台灣尚未回覆。' },
-        { id: 's-orw-2', series: 'ORW', priority: 'P2', title: 'ORW ARM 支架 48OU', code: 'C080047', ms: 'MS2611027 / GP261124016', qty: '4 套', date: '1/15 杭出 · 1/21 完成', status: 'wip', tag: '支架', notes: '只要出支架 4 套不組裝，台灣檢驗後出美國。' },
-        { id: 's-orw-3', series: 'ORW', priority: 'P3', title: 'ORW 48OU 1219D', code: 'C080043', ms: 'MS2608183', qty: '1+1 台', date: '1/11 杭出 · 1/21 完成', status: 'wip', tag: '製作', notes: '杭州出台灣組裝配重送實驗室。' },
-        { id: 's-orw-4', series: 'ORW', priority: 'P4', title: 'ORW EIA ARM 支架 48OU', code: 'C080040', ms: 'MS2610030 / GP261022004', qty: '4 套', date: '1/15 杭出 · 1/21 完成', status: 'wip', tag: '支架', notes: '杭州出台灣。' },
-        { id: 's-orw-5', series: 'ORW', priority: 'P5', title: 'ORW 4OU ARM 支架', code: 'C080041', ms: 'MS2610028 / GP261022006', qty: '4 套', date: '1/15 杭出 · 1/21 完成', status: 'wip', tag: '支架', notes: '杭州出台灣。' },
-        { id: 's-orw-6', series: 'ORW', priority: 'P6', title: 'ORW 3OU ARM 支架', code: 'C080044', ms: 'MS2610026 / GP261022005', qty: '4 套', date: '1/15 杭出 · 1/21 完成', status: 'wip', tag: '支架', notes: '杭州出台灣。' },
+        { id: 's-orw-1', series: 'ORW', priority: 'P1', title: 'ORW(AMD) 44OU 1219D', code: 'C080039', ms: 'MS2609175 / MS2609047', qty: '1+1 台', date: '12/4 完成 · 12/8–16 測', status: 'hold', tag: '製作中', notes: '郵件 #150：1 台滯留大陸廠近一個月，缺標籤與客人 PO，已詢問是否先寄回台灣尚未回覆。' },
+        { id: 's-orw-2', series: 'ORW', priority: 'P2', title: 'ORW ARM 支架 48OU', code: 'C080047', ms: 'MS2611027 / GP261124016', qty: '4 套', date: '1/15 杭出 · 1/21 完成', status: 'wip', tag: '製作中', notes: '只要出支架 4 套不組裝，台灣檢驗後出美國。' },
+        { id: 's-orw-3', series: 'ORW', priority: 'P3', title: 'ORW 48OU 1219D', code: 'C080043', ms: 'MS2608183', qty: '1+1 台', date: '1/11 杭出 · 1/21 完成', status: 'wip', tag: '製作中', notes: '杭州出台灣組裝配重送實驗室。' },
+        { id: 's-orw-4', series: 'ORW', priority: 'P4', title: 'ORW EIA ARM 支架 48OU', code: 'C080040', ms: 'MS2610030 / GP261022004', qty: '4 套', date: '1/15 杭出 · 1/21 完成', status: 'wip', tag: '製作中', notes: '杭州出台灣。' },
+        { id: 's-orw-5', series: 'ORW', priority: 'P5', title: 'ORW 4OU ARM 支架', code: 'C080041', ms: 'MS2610028 / GP261022006', qty: '4 套', date: '1/15 杭出 · 1/21 完成', status: 'wip', tag: '製作中', notes: '杭州出台灣。' },
+        { id: 's-orw-6', series: 'ORW', priority: 'P6', title: 'ORW 3OU ARM 支架', code: 'C080044', ms: 'MS2610026 / GP261022005', qty: '4 套', date: '1/15 杭出 · 1/21 完成', status: 'wip', tag: '製作中', notes: '杭州出台灣。' },
         // OCP (2)
-        { id: 's-ocp-1', series: 'OCP', priority: 'P1', title: 'OCP 水冷 44OU 1200D', code: 'C080025', ms: 'MS2607085', qty: '1 台', date: '2027/4/7 預計', status: 'drawing', tag: '水冷', notes: 'STD/毛刷，BUSBAR 5000A；排定 EIA 系列結束後接續。' },
-        { id: 's-ocp-2', series: 'OCP', priority: 'P2', title: 'OCP 水冷 48OU 1200D', code: 'C080024', ms: 'MS2607105', qty: '1 台', date: '2027/3/29 預計', status: 'drawing', tag: '水冷', notes: 'BUSBAR 5000A；排定 EIA 系列結束後接續。' }
+        { id: 's-ocp-1', series: 'OCP', priority: 'P1', title: 'OCP 水冷 44OU 1200D', code: 'C080025', ms: 'MS2607085', qty: '1 台', date: '2027/4/7 預計', status: 'drawing', tag: '等圖面', notes: 'STD/毛刷，BUSBAR 5000A；排定 EIA 系列結束後接續。' },
+        { id: 's-ocp-2', series: 'OCP', priority: 'P2', title: 'OCP 水冷 48OU 1200D', code: 'C080024', ms: 'MS2607105', qty: '1 台', date: '2027/3/29 預計', status: 'drawing', tag: '等圖面', notes: 'BUSBAR 5000A；排定 EIA 系列結束後接續。' }
       ],
       mpItems: [
         { id: 'm-1', series: 'MGX', priority: 'BU5', title: 'MGX V1.1 600W 48RU', code: 'C080026', ms: '大訊', qty: '50 櫃(美)+1 台', date: '26.10.09–26.11.7', status: 'closed', tag: 'CLOSE', notes: '原週報標示 CLOSE；首批量 50 出美國 + 1 出台灣。' },
@@ -667,8 +668,36 @@
       's-eia-6': 'PD/穎 · 台南/新竹',
       's-eia-7': 'PD/儒'
     };
+
+    const DEFAULT_RDPM = {
+      's-mgx-1': 'BARRY', 's-mgx-2': 'BARRY', 's-mgx-3': 'BARRY', 's-mgx-4': 'BARRY', 's-mgx-5': 'BARRY',
+      's-eia-1': 'YC/ Eric', 's-eia-2': 'YC/ Eric', 's-eia-3': 'Ben/ Eric', 's-eia-4': 'YC/ Eric',
+      's-eia-5': 'YC/ Eric', 's-eia-6': 'Ben/ Eric', 's-eia-7': 'Ben/ Eric', 's-eia-8': 'Ben/ Eric',
+      's-eia-9': 'CC/ Eric', 's-eia-10': 'YC/ Eric', 's-eia-11': 'CC/ Eric', 's-eia-12': 'YC/ Eric',
+      's-orw-1': 'CC', 's-orw-2': 'CC', 's-orw-3': 'CC', 's-orw-4': 'CC', 's-orw-5': 'CC', 's-orw-6': 'CC',
+      'MGX': 'BARRY', 'ORW': 'CC'
+    };
+    function formatPriorityTitle(title, priority) {
+      const t = String(title || '').trim();
+      if (/^優先級\d+/.test(t)) return t;
+      if (/^P\d+\s+/.test(t)) return t.replace(/^P(\d+)\s+/, '優先級$1 ');
+      const p = String(priority || '').trim();
+      if (/^P\d+$/.test(p)) return `${p.replace(/^P/, '優先級')} ${t}`;
+      if (/^優先級\d+$/.test(p)) return `${p} ${t}`;
+      return t;
+    }
+    function getRdpmText(it) {
+      const raw = it.rdpm || DEFAULT_RDPM[it.id] || DEFAULT_RDPM[it.series] || '';
+      return String(raw).replace(/\bFrank\b/gi, 'CC');
+    }
+
     function getOwnerText(it) {
-      return it.owner || DEFAULT_OWNERS[it.id] || DEFAULT_OWNERS[it.series] || '';
+      const base = it.owner || DEFAULT_OWNERS[it.id] || DEFAULT_OWNERS[it.series] || '';
+      const rdpm = getRdpmText(it);
+      if (rdpm && !base.includes(rdpm)) {
+        return base ? `${base} · RD/PM：${rdpm}` : `RD/PM：${rdpm}`;
+      }
+      return base;
     }
 
     function escapeHtml(str) {
@@ -695,8 +724,8 @@
                        class="kanban-card relative bg-white rounded-lg border border-slate-200/90 p-2.5 pl-3.5 cursor-pointer select-none">
                     <span class="absolute left-0 top-2 bottom-2 w-1 rounded-r ${col.leftBar}"></span>
                     <div class="flex items-start justify-between gap-2">
-                      <div class="text-xs font-bold text-white leading-snug">${escapeHtml(it.title)}</div>
-                      ${it.tag ? `<span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${col.tagCls}">${escapeHtml(it.tag)}</span>` : ''}
+                      <div class="text-xs font-bold text-white leading-snug">${escapeHtml(formatPriorityTitle(it.title, it.priority))}</div>
+                      ${it.tag ? `<span title="${escapeHtml(it.tag)}" class="shrink-0 max-w-[125px] truncate text-[10px] font-bold px-2 py-0.5 rounded-full ${col.tagCls}">${escapeHtml(it.tag)}</span>` : ''}
                     </div>
                     <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-white/80">
                       <span class="font-medium text-white/95">${escapeHtml(it.code || 'NA')}</span>
@@ -808,7 +837,7 @@
       if (!item) return;
       editingCtx = { track, id };
       document.getElementById('modalSeriesTag').textContent = `${track === 'sample' ? '樣品' : '量產'} · ${item.series}`;
-      document.getElementById('modalTitle').textContent = item.title;
+      document.getElementById('modalTitle').textContent = formatPriorityTitle(item.title, item.priority);
       document.getElementById('modalCode').textContent = item.code || 'NA';
       document.getElementById('modalMs').textContent = item.ms || '—';
       document.getElementById('modalQty').textContent = item.qty || '—';
@@ -1027,19 +1056,116 @@
       return 'drawing';
     }
 
+    // Extract full-cell & rich-text <strike/> info from .xlsx OOXML via JSZip
+    async function extractXlsxStrikeMap(arrayBuffer, targetSheetName) {
+      const result = {}; // cellRef -> { fullStrike: bool, cleanText: string|null }
+      if (typeof JSZip === 'undefined') return result;
+      try {
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        const parser = new DOMParser();
+
+        // 1. styles.xml -> xf indices with <font><strike/>
+        const strikeXfs = new Set();
+        const stylesFile = zip.file('xl/styles.xml');
+        if (stylesFile) {
+          const sDoc = parser.parseFromString(await stylesFile.async('text'), 'application/xml');
+          const strikeFonts = new Set();
+          sDoc.querySelectorAll('fonts > font').forEach((fEl, fi) => {
+            const st = fEl.querySelector('strike');
+            if (st && st.getAttribute('val') !== '0' && st.getAttribute('val') !== 'false') {
+              strikeFonts.add(fi);
+            }
+          });
+          sDoc.querySelectorAll('cellXfs > xf').forEach((xf, xi) => {
+            if (strikeFonts.has(Number(xf.getAttribute('fontId')))) strikeXfs.add(xi);
+          });
+        }
+
+        // 2. sharedStrings.xml -> non-strikethrough text per ss index
+        const cleanSs = [];
+        const ssFile = zip.file('xl/sharedStrings.xml');
+        if (ssFile) {
+          const ssDoc = parser.parseFromString(await ssFile.async('text'), 'application/xml');
+          ssDoc.querySelectorAll('si').forEach(si => {
+            const runs = si.querySelectorAll('r');
+            if (runs.length > 0) {
+              let out = '';
+              runs.forEach(r => {
+                const st = r.querySelector('rPr > strike');
+                const isSt = st && st.getAttribute('val') !== '0' && st.getAttribute('val') !== 'false';
+                if (!isSt) {
+                  const t = r.querySelector('t');
+                  if (t) out += t.textContent || '';
+                }
+              });
+              cleanSs.push(out.trim());
+            } else {
+              const t = si.querySelector('t');
+              cleanSs.push(t ? (t.textContent || '').trim() : '');
+            }
+          });
+        }
+
+        // 3. Find target worksheet XML path
+        const wbXml = await zip.file('xl/workbook.xml').async('text');
+        const relsXml = await zip.file('xl/_rels/workbook.xml.rels').async('text');
+        const wbDoc = parser.parseFromString(wbXml, 'application/xml');
+        const relsDoc = parser.parseFromString(relsXml, 'application/xml');
+        const ridMap = {};
+        relsDoc.querySelectorAll('Relationship').forEach(rel => {
+          ridMap[rel.getAttribute('Id')] = rel.getAttribute('Target');
+        });
+        let sheetPath = null;
+        wbDoc.querySelectorAll('sheets > sheet').forEach(sh => {
+          if (sh.getAttribute('name') === targetSheetName) {
+            const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+            if (rid && ridMap[rid]) {
+              const tgt = ridMap[rid].replace(/^\//, '');
+              sheetPath = tgt.startsWith('xl/') ? tgt : `xl/${tgt}`;
+            }
+          }
+        });
+        if (!sheetPath || !zip.file(sheetPath)) return result;
+
+        const shDoc = parser.parseFromString(await zip.file(sheetPath).async('text'), 'application/xml');
+        shDoc.querySelectorAll('sheetData > row > c').forEach(cEl => {
+          const ref = cEl.getAttribute('r');
+          if (!ref) return;
+          const sAttr = cEl.getAttribute('s');
+          const fullStrike = sAttr !== null && strikeXfs.has(Number(sAttr));
+          let cleanText = null;
+          if (cEl.getAttribute('t') === 's') {
+            const vEl = cEl.querySelector('v');
+            if (vEl && vEl.textContent !== '') {
+              const idx = Number(vEl.textContent);
+              if (idx >= 0 && idx < cleanSs.length) cleanText = cleanSs[idx];
+            }
+          }
+          if (fullStrike || cleanText !== null) {
+            result[ref] = { fullStrike, cleanText };
+          }
+        });
+      } catch (e) {
+        console.warn('Strike map parse skipped:', e);
+      }
+      return result;
+    }
+
     function parseJochuExcelFile(file) {
       if (typeof XLSX === 'undefined') {
         showToast('Excel 解析元件尚未載入，請確認網路連線');
         return;
       }
       const reader = new FileReader();
-      reader.onload = ev => {
+      reader.onload = async ev => {
         try {
           const data = new Uint8Array(ev.target.result);
           const wb = XLSX.read(data, { type: 'array', cellDates: true });
           const sheetName = wb.SheetNames.find(n => n.includes('排程總表')) || wb.SheetNames[0];
           const ws = wb.Sheets[sheetName];
           const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+          const isXlsx = /\.xlsx$/i.test(file.name);
+          const strikeMap = isXlsx ? await extractXlsxStrikeMap(ev.target.result, sheetName) : {};
 
           // Find header row containing '機種' and '專案代碼'
           let hdrIdx = rows.findIndex(r => r.some(c => String(c).includes('機種')) && r.some(c => String(c).includes('專案代碼')));
@@ -1105,18 +1231,33 @@
             const d = iD >= 0 ? excelSerialToDateStr(row[iD]) : '';
             const color = iColor >= 0 ? excelSerialToDateStr(row[iColor]) : '';
             const code = (iCode >= 0 ? excelSerialToDateStr(row[iCode]) : '') || 'NA';
-            const pri = iPri >= 0 && row[iPri] !== '' ? `P${row[iPri]}` : '';
+            const pri = iPri >= 0 && row[iPri] !== '' ? `優先級${String(row[iPri]).replace(/^P/i, '').trim()}` : '';
             const ms = [iMs >= 0 ? excelSerialToDateStr(row[iMs]) : '', iGp >= 0 ? excelSerialToDateStr(row[iGp]) : ''].filter(Boolean).join(' / ') || '無 MS 單';
             const qty = (iQty >= 0 ? excelSerialToDateStr(row[iQty]) : '') || '—';
             const prog = iProg >= 0 ? excelSerialToDateStr(row[iProg]) : '';
-            const doneDt = iDoneDate >= 0 ? excelSerialToDateStr(row[iDoneDate]) : '';
-            const shipDt = iShipDate >= 0 ? excelSerialToDateStr(row[iShipDate]) : '';
+
+            // Strip struck-through dates (both full-cell and rich-text <strike/>)
+            const cleanCellDate = (colIdxNum, rawVal) => {
+              if (colIdxNum < 0) return '';
+              const ref = XLSX.utils.encode_cell({ r, c: colIdxNum });
+              const stInfo = strikeMap[ref];
+              if (stInfo && stInfo.fullStrike) return '';
+              if (stInfo && stInfo.cleanText !== null) return excelSerialToDateStr(stInfo.cleanText);
+              return excelSerialToDateStr(rawVal);
+            };
+            const doneDt = cleanCellDate(iDoneDate, iDoneDate >= 0 ? row[iDoneDate] : '');
+            const shipDt = cleanCellDate(iShipDate, iShipDate >= 0 ? row[iShipDate] : '');
+
             const testTxt = iTest >= 0 ? excelSerialToDateStr(row[iTest]) : '';
             const noteTxt = iNote >= 0 ? excelSerialToDateStr(row[iNote]) : '';
+            const rawOwner = iOwner >= 0 ? excelSerialToDateStr(row[iOwner]) : '';
+            const rdpmVal = iRd >= 0 ? excelSerialToDateStr(row[iRd]) : '';
+            const locStr = [iOrigin >= 0 ? excelSerialToDateStr(row[iOrigin]) : '', iAsm >= 0 ? excelSerialToDateStr(row[iAsm]) : ''].filter(v => v && v !== 'NA').join('→');
             const ownerParts = [
-              (iOwner >= 0 ? excelSerialToDateStr(row[iOwner]) : '') || (iRd >= 0 ? excelSerialToDateStr(row[iRd]) : ''),
-              [iOrigin >= 0 ? excelSerialToDateStr(row[iOrigin]) : '', iAsm >= 0 ? excelSerialToDateStr(row[iAsm]) : ''].filter(v => v && v !== 'NA').join('→')
-            ].filter(v => v && v !== 'NA');
+              rawOwner && rawOwner !== 'NA' ? rawOwner : '',
+              rdpmVal && rdpmVal !== 'NA' ? `RD/PM：${rdpmVal}` : '',
+              locStr
+            ].filter(Boolean);
             const ownerStr = ownerParts.join(' · ');
 
             const dateStr = [doneDt ? `完成 ${doneDt}` : '', shipDt ? `可出 ${shipDt}` : ''].filter(Boolean).join(' · ') || '待確認';
@@ -1127,12 +1268,12 @@
 
             let status = classifySampleStatus(prog, noteTxt, code);
             let finalNotes = [prog ? `狀態：${prog}` : '', testTxt ? `測試：${testTxt}` : '', noteTxt].filter(Boolean).join('；');
-            let tag = prog && prog.length <= 4 ? prog : '';
+            let tag = prog ? prog.replace(/\s+/g, ' ').trim() : '';
 
             // Preserve prior Outlook-flagged hold item if still same project code
             if (prevHoldMap[code] && status !== 'done') {
               status = 'hold';
-              tag = prevHoldMap[code].tag || '紅燈';
+              tag = tag || prevHoldMap[code].tag || '滯留';
               finalNotes = `${prevHoldMap[code].notes}｜Excel最新：${finalNotes}`;
             }
 
@@ -1148,6 +1289,7 @@
               status,
               tag,
               owner: ownerStr,
+              rdpm: (rdpmVal && rdpmVal !== 'NA') ? rdpmVal : '',
               notes: finalNotes || '由 Excel 匯入'
             });
 
