@@ -509,6 +509,21 @@
     </div>
   </div>
 
+  <!-- Upload Notification Modal -->
+  <div id="uploadNoticeModal" class="fixed inset-0 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <div class="w-full max-w-sm rounded-2xl bg-[#2B2E2F] border border-white/15 shadow-2xl p-6 text-center">
+      <div id="uploadNoticeIcon" class="mx-auto w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-[#4ADE80]/20 border border-[#4ADE80]/40 text-[#4ADE80]">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <h3 id="uploadNoticeTitle" class="text-base font-bold text-white">上傳成功</h3>
+      <p id="uploadNoticeFile" class="mt-1.5 text-xs font-semibold text-[#C5A47E] break-all"></p>
+      <p id="uploadNoticeDetail" class="mt-2 text-xs text-white/85 leading-relaxed"></p>
+      <button id="uploadNoticeOkBtn" type="button" class="mt-5 w-full py-2.5 rounded-xl bg-[#C5A47E] hover:bg-[#d4b692] text-[#1A1A1A] text-sm font-bold transition cursor-pointer">
+        確認
+      </button>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="fixed bottom-4 right-4 bg-[#C5A47E] text-[#1A1A1A] font-semibold text-xs px-4 py-2.5 rounded-full shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
 
@@ -602,6 +617,43 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
     }
+
+    function showUploadNotice({ ok = true, title = '上傳成功', fileName = '', detail = '' }) {
+      const modal = document.getElementById('uploadNoticeModal');
+      if (!modal) return;
+      const iconEl = document.getElementById('uploadNoticeIcon');
+      const titleEl = document.getElementById('uploadNoticeTitle');
+      const fileEl = document.getElementById('uploadNoticeFile');
+      const detailEl = document.getElementById('uploadNoticeDetail');
+      titleEl.textContent = title;
+      fileEl.textContent = fileName || '';
+      fileEl.classList.toggle('hidden', !fileName);
+      detailEl.textContent = detail || '';
+      if (ok) {
+        iconEl.className = 'mx-auto w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-[#4ADE80]/20 border border-[#4ADE80]/40 text-[#4ADE80]';
+        iconEl.innerHTML = '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+      } else {
+        iconEl.className = 'mx-auto w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-[#F87171]/20 border border-[#F87171]/40 text-[#F87171]';
+        iconEl.innerHTML = '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeUploadNotice() {
+      const modal = document.getElementById('uploadNoticeModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const okBtn = document.getElementById('uploadNoticeOkBtn');
+      const modal = document.getElementById('uploadNoticeModal');
+      if (okBtn) okBtn.addEventListener('click', closeUploadNotice);
+      if (modal) modal.addEventListener('click', e => { if (e.target === modal) closeUploadNotice(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeUploadNotice(); });
+    });
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -999,11 +1051,19 @@
             saveState();
             renderAll();
             showToast('已成功匯入 JSON 並更新看板');
+            showUploadNotice({
+              ok: true,
+              title: '上傳成功',
+              fileName: file.name,
+              detail: `已更新樣品 ${parsed.sampleItems.length} 筆｜量產 ${parsed.mpItems.length} 筆`
+            });
           } else {
             showToast('檔案格式不符：缺少 sampleItems 或 mpItems');
+            showUploadNotice({ ok: false, title: '匯入失敗', fileName: file.name, detail: '檔案格式不符：缺少 sampleItems 或 mpItems。' });
           }
         } catch (err) {
           showToast('JSON 解析失敗，請確認檔案內容');
+          showUploadNotice({ ok: false, title: '匯入失敗', fileName: file.name, detail: 'JSON 解析失敗，請確認檔案內容。' });
         }
       };
       reader.readAsText(file);
@@ -1171,6 +1231,7 @@
           let hdrIdx = rows.findIndex(r => r.some(c => String(c).includes('機種')) && r.some(c => String(c).includes('專案代碼')));
           if (hdrIdx < 0) {
             showToast(`格式不符：請上傳含「機種」與「專案代碼」表頭的日程表（目前工作表：${sheetName}）`);
+            showUploadNotice({ ok: false, title: '格式不符', fileName: file.name, detail: `找不到「機種」與「專案代碼」表頭（目前工作表：${sheetName}）。` });
             return;
           }
           const hdr = rows[hdrIdx].map(c => String(c).replace(/\r?\n/g, ' ').trim());
@@ -1335,8 +1396,15 @@
             resEl.textContent = `匯入成功：樣品 ${newSamples.length} 筆｜量產 ${newMps.length} 筆${anomalies.length ? `｜偵測異常 ${anomalies.length} 筆` : ''}`;
           }
           showToast(`已解析 ${file.name}：更新 ${newSamples.length} 款樣品與 ${newMps.length} 項量產`);
+          showUploadNotice({
+            ok: true,
+            title: '上傳成功',
+            fileName: file.name,
+            detail: `工作表：${sheetName}｜樣品 ${newSamples.length} 筆｜量產 ${newMps.length} 筆${anomalies.length ? `｜偵測異常 ${anomalies.length} 筆` : ''}`
+          });
         } catch (err) {
           showToast('Excel 解析失敗，請確認檔案未損毀或加密');
+          showUploadNotice({ ok: false, title: '解析失敗', fileName: file.name, detail: 'Excel 解析失敗，請確認檔案未損毀或加密。' });
         }
       };
       reader.readAsArrayBuffer(file);
