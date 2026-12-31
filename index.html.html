@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>州巧機櫃專案管理看板｜主管決策總覽</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #2B2E2F;
+      --bg-surface: #242627;
+      --bg-card: #323536;
+      --bg-elevated: #3A3E40;
+      --gold: #C5A47E;
+      --gold-light: #D4B795;
+      --text-main: #FFFFFF;
+      --text-muted: #E5E7EB;
+      --text-dim: #9CA3AF;
+      --border-hair: rgba(255, 255, 255, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: "Montserrat", "Inter", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .hero-banner {
+      background:
+        radial-gradient(circle at 80% 30%, rgba(197, 164, 126, 0.16), transparent 45%),
+        linear-gradient(120deg, #1a1c1d 0%, #242627 55%, #2e2923 100%);
+      border-bottom: 1px solid var(--border-hair);
+    }
+    .surface-box {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hair);
+    }
+    .card-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-hair);
+      transition: border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+    }
+    .card-box:hover {
+      border-color: rgba(197, 164, 126, 0.55);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+    }
+    .kanban-col {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hair);
+      min-height: 280px;
+    }
+    .kanban-col.drag-over {
+      border-color: var(--gold);
+      background-color: #292724;
+    }
+    .btn-gold {
+      background-color: var(--gold);
+      color: #1A1C1D;
+      font-weight: 700;
+      transition: background-color 0.15s ease;
+    }
+    .btn-gold:hover { background-color: var(--gold-light); }
+    .btn-ghost {
+      background-color: var(--bg-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border-hair);
+      transition: all 0.15s ease;
+    }
+    .btn-ghost:hover {
+      border-color: rgba(197, 164, 126, 0.5);
+      color: #FFFFFF;
+    }
+    .tab-btn {
+      color: var(--text-dim);
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text-main); }
+    .tab-btn.active {
+      color: var(--gold-light);
+      border-bottom-color: var(--gold);
+    }
+    .filter-pill {
+      background-color: var(--bg-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border-hair);
+      transition: all 0.15s ease;
+    }
+    .filter-pill.active {
+      background-color: var(--gold);
+      color: #1A1C1D;
+      border-color: var(--gold);
+      font-weight: 700;
+    }
+    .input-dark {
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      border: 1px solid var(--border-hair);
+    }
+    .input-dark:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+    .modal-backdrop {
+      background-color: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(3px);
+    }
+    .whitespace-pre-line { white-space: pre-line; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部 Hero 橫幅 -->
+  <div class="hero-banner px-4 sm:px-6 lg:px-8 py-6">
+    <div class="max-w-[1440px] mx-auto flex flex-col gap-1.5">
+      <div class="flex items-center gap-2 text-[11px] tracking-[0.18em] font-semibold" style="color: var(--gold);">
+        <span>JOCHU</span>
+        <span>·</span>
+        <span>EXECUTIVE DASHBOARD</span>
+      </div>
+      <h2 class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-wide text-white">SERVER RACK PROJECT KANBAN</h2>
+      <p id="heroSubtitle" class="text-xs sm:text-sm text-gray-300">四大系列 26 款樣品與 10 項量產排程即時總覽（K 欄有標明產地即算已開量產案）</p>
+    </div>
+  </div>
+
+  <!-- 主標題與操作列 -->
+  <header class="surface-box border-x-0 border-t-0 sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 font-extrabold text-sm" style="background-color: rgba(197,164,126,0.16); color: var(--gold); border: 1px solid rgba(197,164,126,0.4);">JC</div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-white truncate">州巧機櫃專案管理看板</h1>
+          <p id="headerMeta" class="text-xs text-gray-300 truncate">主管決策總覽 · 樣品 26 款 / 量產 10 項雙軌追蹤</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <span id="baseDateBadge" class="px-2.5 py-1.5 rounded-md text-xs font-medium" style="background-color: var(--bg-elevated); color: var(--gold-light); border: 1px solid rgba(197,164,126,0.3);">基準：2026/12/30</span>
+        <button id="openAddBtn" type="button" class="btn-gold px-3 py-1.5 rounded-md text-xs cursor-pointer">+ 新增項目</button>
+        <label class="btn-ghost px-3 py-1.5 rounded-md text-xs cursor-pointer inline-flex items-center gap-1.5">
+          匯入 Excel
+          <input id="excelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden">
+        </label>
+        <button id="exportJsonBtn" type="button" class="btn-ghost px-3 py-1.5 rounded-md text-xs cursor-pointer">匯出 JSON</button>
+      </div>
+    </div>
+
+    <!-- 主分頁導覽列 -->
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-5 sm:gap-7 overflow-x-auto border-t" style="border-color: var(--border-hair);">
+      <button type="button" data-tab="sample" class="tab-btn py-3 text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+        <span>樣品看板</span>
+        <span id="badgeSample" class="px-1.5 py-0.5 rounded-full text-[11px] bg-white/10 text-gray-200">26</span>
+      </button>
+      <button type="button" data-tab="mp" class="tab-btn active py-3 text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+        <span>量產看板</span>
+        <span id="badgeMP" class="px-1.5 py-0.5 rounded-full text-[11px]" style="background-color: rgba(197,164,126,0.25); color: var(--gold-light);">10</span>
+      </button>
+      <button type="button" data-tab="stats" class="tab-btn py-3 text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer">統計與里程碑</button>
+      <button type="button" data-tab="audit" class="tab-btn py-3 text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer">週一更新與稽核</button>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex-1 space-y-5">
+
+    <!-- KPI 狀態燈號總覽列（4張卡片） -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div class="surface-box rounded-xl p-4 flex flex-col justify-between" style="border-left: 3px solid #ef4444;">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-red-400">紅燈｜滯留待決</span>
+          <span class="text-xs font-mono text-gray-500">01</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiRed" class="text-2xl font-extrabold text-white">1</span>
+          <span class="text-xs text-gray-400">款</span>
+        </div>
+        <p class="mt-1 text-[11px] text-gray-400">ORW 44OU 優先拍板</p>
+      </div>
+
+      <div class="surface-box rounded-xl p-4 flex flex-col justify-between" style="border-left: 3px solid #9ca3af;">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-gray-300">灰燈｜等待圖面</span>
+          <span class="text-xs font-mono text-gray-500">02</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiGray" class="text-2xl font-extrabold text-white">8</span>
+          <span class="text-xs text-gray-400">款</span>
+        </div>
+        <p class="mt-1 text-[11px] text-gray-400">EIA 與 OCP 待開工</p>
+      </div>
+
+      <div class="surface-box rounded-xl p-4 flex flex-col justify-between" style="border-left: 3px solid #3b82f6;">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-blue-400">藍燈｜製作／拆圖</span>
+          <span class="text-xs font-mono text-gray-500">03</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiBlue" class="text-2xl font-extrabold text-white">11</span>
+          <span class="text-xs text-gray-400">款</span>
+        </div>
+        <p class="mt-1 text-[11px] text-gray-400">1-2 月交付主力</p>
+      </div>
+
+      <div class="surface-box rounded-xl p-4 flex flex-col justify-between" style="border-left: 3px solid #10b981;">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-emerald-400">綠燈｜完成／出貨</span>
+          <span class="text-xs font-mono text-gray-500">04</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiGreen" class="text-2xl font-extrabold text-white">6</span>
+          <span class="text-xs text-gray-400">款</span>
+        </div>
+        <p id="kpiGreenSub" class="mt-1 text-[11px] text-gray-400">總樣品 26 款 · 量產 10 項</p>
+      </div>
+    </section>
+
+    <!-- 搜尋與篩選工具列 -->
+    <section id="toolbarSection" class="surface-box rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex-1 min-w-[220px] max-w-md">
+        <input id="searchInput" type="search" placeholder="搜尋機種、專案代碼、MS 單號或備註..." class="input-dark w-full rounded-lg px-3 py-2 text-xs placeholder:text-gray-500">
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" data-series="ALL" class="filter-pill active px-3 py-1.5 rounded-full text-xs cursor-pointer">全部</button>
+        <button type="button" data-series="MGX" class="filter-pill px-3 py-1.5 rounded-full text-xs cursor-pointer">MGX</button>
+        <button type="button" data-series="EIA" class="filter-pill px-3 py-1.5 rounded-full text-xs cursor-pointer">EIA</button>
+        <button type="button" data-series="ORW" class="filter-pill px-3 py-1.5 rounded-full text-xs cursor-pointer">ORW</button>
+        <button type="button" data-series="OCP" class="filter-pill px-3 py-1.5 rounded-full text-xs cursor-pointer">OCP</button>
+        <span id="countDisplay" class="ml-2 text-xs font-medium text-gray-300 whitespace-nowrap">顯示 10 / 10 筆</span>
+      </div>
+    </section>
+
+    <!-- 主看板區（樣品看板／量產看板共用動態欄位） -->
+    <section id="kanbanView" class="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-4"></section>
+
+    <!-- 統計與里程碑分頁 -->
+    <section id="statsView" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="surface-box rounded-xl p-5">
+        <h3 class="text-sm font-bold text-white mb-1">四大系列雙軌數量統計</h3>
+        <p class="text-xs text-gray-400 mb-4">對比樣品總數與已開量產案（K 欄有標明產地）</p>
+        <div class="relative h-72">
+          <canvas id="seriesStatsChart"></canvas>
+        </div>
+      </div>
+      <div class="surface-box rounded-xl p-5">
+        <h3 class="text-sm font-bold text-white mb-1">已開量產案產地分布</h3>
+        <p class="text-xs text-gray-400 mb-4">MGX 全數越南（5 台）｜EIA 越南 4 台、台南 1 台</p>
+        <div class="relative h-72">
+          <canvas id="originStatsChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 週一更新與稽核分頁 -->
+    <section id="auditView" class="hidden space-y-4">
+      <div class="surface-box rounded-xl p-5">
+        <h3 class="text-sm font-bold mb-2" style="color: var(--gold-light);">量產案判定規則（已對齊 複本 州巧日程表261230.xlsx）</h3>
+        <ul class="text-xs text-gray-300 space-y-2 list-disc list-inside leading-relaxed">
+          <li><strong>量產認定規則：</strong>排程總表 K 欄「產地」有填寫才納入「量產看板」；空白者代表尚未開量產案，僅顯示於「樣品看板」。</li>
+          <li><strong>唯一識別鍵：</strong>以「專案代碼＋MS 單號＋Excel 列號」辨識，完整保留 <code class="px-1 py-0.5 rounded bg-black/30 text-amber-200">C080026</code> 的兩筆 MGX（<code>GP260907005</code> 與 <code>MS2608075</code>），不再合併遺漏。</li>
+          <li><strong>隱藏列處理：</strong>匯入新版 Excel 時不略過隱藏列，避免 MGX 系列整段被隱藏時造成漏算。</li>
+          <li><strong>本次異動修正：</strong>已將先前「量產看板」遺漏的 <strong>MGX V1.1 600W 48RU（C080026 / GP260907005）</strong> 補回，使 MGX 量產完整顯示 <strong>5 台</strong>。</li>
+        </ul>
+      </div>
+
+      <div class="surface-box rounded-xl p-5">
+        <h3 class="text-sm font-bold text-white mb-3">本次對帳差異明細（MGX 5 台全部核對）</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="text-gray-400 border-b" style="border-color: var(--border-hair);">
+              <tr>
+                <th class="py-2 pr-4">列號</th>
+                <th class="py-2 pr-4">機種</th>
+                <th class="py-2 pr-4">專案代碼</th>
+                <th class="py-2 pr-4">MS／GP 單號</th>
+                <th class="py-2 pr-4">產地</th>
+                <th class="py-2 pr-4">原狀態</th>
+                <th class="py-2">更新後狀態</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5 text-gray-200">
+              <tr><td class="py-2 pr-4 font-mono text-gray-400">R5</td><td class="py-2 pr-4">MGX V1.2 762W 52RU</td><td class="py-2 pr-4 font-mono">C080022</td><td class="py-2 pr-4 font-mono">MS2607059</td><td class="py-2 pr-4 text-emerald-400">越南</td><td class="py-2 pr-4">量產執行中</td><td class="py-2 text-emerald-300">量產執行中</td></tr>
+              <tr><td class="py-2 pr-4 font-mono text-gray-400">R6</td><td class="py-2 pr-4">MGX V1.1 600W 48RU</td><td class="py-2 pr-4 font-mono">C080026</td><td class="py-2 pr-4 font-mono">GP260907005</td><td class="py-2 pr-4 text-emerald-400">越南</td><td class="py-2 pr-4 text-amber-300">原漏列（未計入）</td><td class="py-2 font-semibold" style="color: var(--gold-light);">已補入 · 首批規劃／待通知</td></tr>
+              <tr><td class="py-2 pr-4 font-mono text-gray-400">R7</td><td class="py-2 pr-4">MGX V1.1 600W 48RU</td><td class="py-2 pr-4 font-mono">C080026</td><td class="py-2 pr-4 font-mono">MS2608075</td><td class="py-2 pr-4 text-emerald-400">越南</td><td class="py-2 pr-4">已結案／CLOSE</td><td class="py-2 text-emerald-300">已結案／CLOSE</td></tr>
+              <tr><td class="py-2 pr-4 font-mono text-gray-400">R8</td><td class="py-2 pr-4">MGX V1.2 600W 48RU</td><td class="py-2 pr-4 font-mono">C080023</td><td class="py-2 pr-4 font-mono">MS2607206</td><td class="py-2 pr-4 text-emerald-400">越南</td><td class="py-2 pr-4">量產執行中</td><td class="py-2 text-emerald-300">量產執行中</td></tr>
+              <tr><td class="py-2 pr-4 font-mono text-gray-400">R9</td><td class="py-2 pr-4">MGX V1.2 NVL8 48RU</td><td class="py-2 pr-4 font-mono">C080032</td><td class="py-2 pr-4 font-mono">MS2608168</td><td class="py-2 pr-4 text-emerald-400">越南</td><td class="py-2 pr-4">量產執行中</td><td class="py-2 text-emerald-300">量產執行中</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg text-xs font-semibold shadow-xl" style="background-color: var(--gold); color: #1A1C1D;"></div>
+
+  <!-- 詳情／編輯視窗 Modal -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="surface-box rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden" style="border-color: rgba(197,164,126,0.35);">
+      <div class="px-5 py-4 border-b flex items-start justify-between gap-3" style="border-color: var(--border-hair); background-color: #202223;">
+        <div>
+          <span id="editModalBadge" class="inline-block px-2 py-0.5 rounded text-[11px] font-bold mb-1" style="background-color: rgba(197,164,126,0.18); color: var(--gold-light);"></span>
+          <h3 id="editModalTitle" class="text-lg font-bold text-white"></h3>
+        </div>
+        <button id="closeEditBtn" type="button" class="text-gray-400 hover:text-white text-xl leading-none px-1 cursor-pointer">&times;</button>
+      </div>
+      <form id="editForm" class="p-5 overflow-y-auto space-y-3.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-gray-400 mb-1">專案代碼</label>
+            <input id="efCode" type="text" class="input-dark w-full rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">MS／GP 單號</label>
+            <input id="efMs" type="text" class="input-dark w-full rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">數量／首批量</label>
+            <input id="efQty" type="text" class="input-dark w-full rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">關鍵日期</label>
+            <input id="efDate" type="text" class="input-dark w-full rounded-lg px-3 py-2">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-gray-400 mb-1">看板狀態（切換後立即更新）</label>
+            <select id="efStatus" class="input-dark w-full rounded-lg px-3 py-2"></select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-gray-400 mb-1">備註／追蹤重點</label>
+            <textarea id="efNotes" rows="3" class="input-dark w-full rounded-lg px-3 py-2"></textarea>
+          </div>
+        </div>
+        <div class="pt-3 border-t flex items-center justify-between gap-2" style="border-color: var(--border-hair);">
+          <button id="deleteItemBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-red-400 hover:bg-red-500/10 border border-red-500/30 cursor-pointer">刪除此筆</button>
+          <div class="flex items-center gap-2">
+            <button id="cancelEditBtn" type="button" class="btn-ghost px-4 py-2 rounded-lg text-xs cursor-pointer">取消</button>
+            <button type="submit" class="btn-gold px-4 py-2 rounded-lg text-xs cursor-pointer">儲存更新</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 新增項目 Modal -->
+  <div id="addModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="surface-box rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden" style="border-color: rgba(197,164,126,0.35);">
+      <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--border-hair); background-color: #202223;">
+        <h3 class="text-base font-bold text-white">新增項目</h3>
+        <button id="closeAddBtn" type="button" class="text-gray-400 hover:text-white text-xl leading-none px-1 cursor-pointer">&times;</button>
+      </div>
+      <form id="addForm" class="p-5 overflow-y-auto space-y-3.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-gray-400 mb-1">看板類型</label>
+            <select id="afType" class="input-dark w-full rounded-lg px-3 py-2">
+              <option value="mp">量產</option>
+              <option value="sample">樣品</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">系列</label>
+            <select id="afSeries" class="input-dark w-full rounded-lg px-3 py-2">
+              <option value="MGX">MGX</option>
+              <option value="EIA">EIA</option>
+              <option value="ORW">ORW</option>
+              <option value="OCP">OCP</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-gray-400 mb-1">機種名稱</label>
+            <input id="afModel" type="text" required placeholder="例如：MGX V1.2 600W 48RU" class="input-dark w-full rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">專案代碼</label>
+            <input id="afCode" type="text" placeholder="例如：C080026" class="input-dark w-full rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">數量／櫃數</label>
+            <input id="afQty" type="text" placeholder="例如：50 櫃" class="input-dark w-full rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">MS／GP 單號</label>
+            <input id="afMs" type="text" placeholder="例如：MS2608075" class="input-dark w-full rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">關鍵日期</label>
+            <input id="afDate" type="text" placeholder="例如：2027/01/18" class="input-dark w-full rounded-lg px-3 py-2">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-gray-400 mb-1">備註</label>
+            <textarea id="afNotes" rows="2" class="input-dark w-full rounded-lg px-3 py-2"></textarea>
+          </div>
+        </div>
+        <div class="pt-3 border-t flex items-center justify-end gap-2" style="border-color: var(--border-hair);">
+          <button id="cancelAddBtn" type="button" class="btn-ghost px-4 py-2 rounded-lg text-xs cursor-pointer">取消</button>
+          <button type="submit" class="btn-gold px-4 py-2 rounded-lg text-xs cursor-pointer">新增至看板</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const SAMPLE_COLS = [
+      { key: "hold", label: "滯留／待決", color: "#ef4444", badgeBg: "rgba(239,68,68,0.16)" },
+      { key: "wait", label: "等圖面／待開工", color: "#9ca3af", badgeBg: "rgba(156,163,175,0.16)" },
+      { key: "wip", label: "製作／拆圖進行中", color: "#3b82f6", badgeBg: "rgba(59,130,246,0.16)" },
+      { key: "done", label: "已完成／已出貨", color: "#10b981", badgeBg: "rgba(16,185,129,0.16)" }
+    ];
+
+    const MP_COLS = [
+      { key: "close", label: "已結案／CLOSE", color: "#10b981", badgeBg: "rgba(16,185,129,0.16)" },
+      { key: "running", label: "量產執行中", color: "#3b82f6", badgeBg: "rgba(59,130,246,0.16)" },
+      { key: "plan", label: "首批規劃／待通知", color: "#f59e0b", badgeBg: "rgba(245,158,11,0.16)" }
+    ];
+
+    // 量產看板資料（K 欄有標明產地即算已開量產案：共 10 筆，MGX 5 台＋EIA 5 台）
+    const INITIAL_MP = [
+      { id: "mp-mgx-1", board: "mp", series: "MGX", model: "MGX V1.2 762W 52RU", code: "C080022", ms: "MS2607059", qty: "388 櫃", date: "26.12.7–27.1.3", status: "running", owner: "BARRY", origin: "越南", notes: "量產排程執行中。（R5｜Excel 進度：已完成）" },
+      { id: "mp-mgx-2", board: "mp", series: "MGX", model: "MGX V1.1 600W 48RU", code: "C080026", ms: "GP260907005", qty: "1 台", date: "2027/1/18", status: "plan", owner: "BARRY", origin: "越南", notes: "產地已標明越南（Excel R6）；目前尚無用途，從遺漏狀態補回量產看板。" },
+      { id: "mp-mgx-3", board: "mp", series: "MGX", model: "MGX V1.1 600W 48RU", code: "C080026", ms: "MS2608075", qty: "50 櫃(美)+1 台", date: "26.10.09–26.11.7", status: "close", owner: "BARRY", origin: "越南", notes: "原週報標示 CLOSE；首批 50 出美國 + 1 出台灣。（R7｜UL測試後重配重）" },
+      { id: "mp-mgx-4", board: "mp", series: "MGX", model: "MGX V1.2 600W 48RU", code: "C080023", ms: "MS2607206", qty: "400 櫃", date: "26.11.9–26.12.15", status: "running", owner: "BARRY", origin: "越南", notes: "首批 400 出台灣；SMC 成品備料 30。（R8｜12/23已出貨）" },
+      { id: "mp-mgx-5", board: "mp", series: "MGX", model: "MGX V1.2 NVL8 48RU", code: "C080032", ms: "MS2608168", qty: "30 櫃", date: "26.11.9–26.11.29", status: "running", owner: "BARRY", origin: "越南", notes: "後續 30 台需求，將執行設變。（R9｜12/23已出貨）" },
+
+      { id: "mp-eia-1", board: "mp", series: "EIA", model: "EIA 750W 48RU 1200D", code: "C080033", ms: "MS2609060", qty: "150 櫃(美)", date: "2026/11/30–12/4", status: "close", owner: "YC / Eric", origin: "越南", notes: "運輸測試完成；SMC 成品備料 150 (US)。（R12）" },
+      { id: "mp-eia-2", board: "mp", series: "EIA", model: "EIA 600W 48RU 1200D", code: "C080035", ms: "MS2612102", qty: "71 櫃", date: "2027/01/28", status: "running", owner: "YC / Eric", origin: "越南", notes: "備料中；SMC 成品備料 150 (US)。（R15）" },
+      { id: "mp-eia-3", board: "mp", series: "EIA", model: "EIA 800W 48RU 1400D", code: "C080038", ms: "MS2610077", qty: "150 櫃(美)", date: "2027/01/22", status: "running", owner: "Ben / Eric", origin: "越南", notes: "下料中；5+1(150/M)。（R16）" },
+      { id: "mp-eia-4", board: "mp", series: "EIA", model: "EIA 762W 48RU 1219D", code: "C080048", ms: "MS2612018", qty: "225 櫃", date: "2027/02/02", status: "running", owner: "YC / Eric", origin: "越南", notes: "備料中；需 ABC 提供配重圖。（R17）" },
+      { id: "mp-eia-5", board: "mp", series: "EIA", model: "EIA 750W 52RU 1200D", code: "C080034", ms: "MS2609121", qty: "50 櫃(美)", date: "2026/12/31–1/3", status: "plan", owner: "Ben / Eric", origin: "台南", notes: "配重中／烤漆；黑 50 套／白 3 套；1/4 中壢 GR63 延後至 2/11。（R19）" }
+    ];
+
+    // 樣品看板資料（複本 州巧日程表261230.xlsx 全數 26 筆）
+    const INITIAL_SAMPLE = [
+      { id: "s-5", board: "sample", series: "MGX", model: "MGX V1.2 762×52RU 白", code: "C080022", ms: "MS2607059", qty: "1 台", date: "2026/9/16", status: "done", owner: "BARRY", origin: "越南", notes: "運輸／地震測試完成；配重卸下可報廢處理。" },
+      { id: "s-6", board: "sample", series: "MGX", model: "MGX V1.1 600×48RU 黑", code: "C080026", ms: "GP260907005", qty: "1 台", date: "2027/1/18", status: "done", owner: "BARRY", origin: "越南", notes: "已完成；目前尚無用途（地震測試取消）。" },
+      { id: "s-7", board: "sample", series: "MGX", model: "MGX V1.1 600×48RU 黑", code: "C080026", ms: "MS2608075", qty: "1 台", date: "2026/12/2", status: "done", owner: "BARRY", origin: "越南", notes: "已完成；UL 測試 12/4~12/11，需重新配重再送。" },
+      { id: "s-8", board: "sample", series: "MGX", model: "MGX V1.2 600×48RU 黑", code: "C080023", ms: "MS2607206", qty: "1 台", date: "2026/12/11", status: "done", owner: "BARRY", origin: "越南", notes: "12/23 已出貨；依 ABC/PM 12/18 出貨流程。" },
+      { id: "s-9", board: "sample", series: "MGX", model: "MGX V1.2 NVL8 48RU", code: "C080032", ms: "MS2608168", qty: "1 台", date: "2026/12/15", status: "done", owner: "BARRY", origin: "越南", notes: "12/23 已出貨；後續會有 30 台需求設變。" },
+
+      { id: "s-12", board: "sample", series: "EIA", model: "EIA 750×48RU 1200D", code: "C080033", ms: "MS2609060", qty: "1 台", date: "已完成", status: "done", owner: "YC / Eric", origin: "越南", notes: "運輸測試 11/30~12/4 完成。" },
+      { id: "s-15", board: "sample", series: "EIA", model: "EIA 600×48RU 1200D", code: "C080035", ms: "MS2612102", qty: "2+1 台", date: "2027/01/28", status: "wip", owner: "YC / Eric", origin: "越南", notes: "備料中；需要配重請 ABC 提供配重圖。" },
+      { id: "s-16", board: "sample", series: "EIA", model: "EIA 800×48RU 1400D", code: "C080038", ms: "MS2610077", qty: "5+1 台", date: "2027/01/22", status: "wip", owner: "Ben / Eric", origin: "越南", notes: "下料中；需要配重請 ABC 提供配重圖。" },
+      { id: "s-17", board: "sample", series: "EIA", model: "EIA 762×48RU 1219D", code: "C080048", ms: "MS2612018", qty: "1 台", date: "2027/02/02", status: "wip", owner: "YC / Eric", origin: "越南", notes: "備料中；需要配重請 ABC 提供配重圖。" },
+      { id: "s-18", board: "sample", series: "EIA", model: "EIA 750×48RU 1400D", code: "C080042", ms: "無", qty: "2+1 台", date: "2027/01/20", status: "wait", owner: "YC / Eric", origin: "", notes: "等圖面（未開量產案）。" },
+      { id: "s-19", board: "sample", series: "EIA", model: "EIA 750×52RU 1200D", code: "C080034", ms: "MS2609121", qty: "3 台", date: "2026/12/31", status: "wip", owner: "Ben / Eric", origin: "台南", notes: "配重中／烤漆；12/16 台南地震 OK，1/4 中壢 GR63 延後至 2/11。" },
+      { id: "s-21", board: "sample", series: "EIA", model: "EIA 800×52RU 1400D", code: "C080028", ms: "MS2608119 / MS2612151", qty: "3 台", date: "待定", status: "wip", owner: "Ben / Eric", origin: "", notes: "拆圖中；首批量 30(出美國)，尚未填寫產地。" },
+      { id: "s-22", board: "sample", series: "EIA", model: "EIA 800×42RU 1400D", code: "C080037", ms: "無", qty: "3 台", date: "2027/02/19", status: "wait", owner: "Ben / Eric", origin: "", notes: "等圖面（未開量產案）。" },
+      { id: "s-23", board: "sample", series: "EIA", model: "EIA 750×42RU 1200D", code: "NA", ms: "無", qty: "1 台", date: "2027/02/26", status: "wait", owner: "CC / Eric", origin: "", notes: "等圖面（未開量產案）。" },
+      { id: "s-24", board: "sample", series: "EIA", model: "EIA 750×42RU 1400D", code: "C080030", ms: "無", qty: "1 台", date: "2027/3/8", status: "wait", owner: "YC / Eric", origin: "", notes: "等圖面（未開量產案）。" },
+      { id: "s-25", board: "sample", series: "EIA", model: "EIA 600×42RU 1200D", code: "C080036", ms: "無", qty: "1 台", date: "2027/3/15", status: "wait", owner: "CC / Eric", origin: "", notes: "等圖面（未開量產案）。" },
+      { id: "s-26", board: "sample", series: "EIA", model: "EIA 762×52RU 白", code: "C080027", ms: "MS2608174", qty: "2 台", date: "2027/3/22", status: "wait", owner: "YC / Eric", origin: "", notes: "等圖面（未開量產案）。" },
+
+      { id: "s-30", board: "sample", series: "ORW", model: "ORW 44OU (AMD)", code: "C080039", ms: "MS2609175 / MS2609047", qty: "1+1 台", date: "2026/12/4 待討論", status: "hold", owner: "Frank", origin: "", notes: "樣品滯留杭州廠；待確認標籤與客戶 PO，評估 90 天開模排程。" },
+      { id: "s-31", board: "sample", series: "ORW", model: "ORW IT 支架(AMD)", code: "", ms: "GP261014009", qty: "2+1 套", date: "2026/12/02", status: "wip", owner: "Frank", origin: "", notes: "製作中（未開量產案）。" },
+      { id: "s-32", board: "sample", series: "ORW", model: "ORW 48OU (ARM支架)", code: "C080047", ms: "MS2611027", qty: "4 套", date: "2027/1/21", status: "wip", owner: "Frank", origin: "", notes: "1/15 杭州出台灣檢驗後出美國，只出支架不組裝。" },
+      { id: "s-33", board: "sample", series: "ORW", model: "ORW 48OU 1200W", code: "C080043", ms: "MS2608183", qty: "1+1 台", date: "2027/1/21", status: "wip", owner: "Frank", origin: "", notes: "1/11 杭州出台灣，台灣組完配重送實驗室。" },
+      { id: "s-34", board: "sample", series: "ORW", model: "ORW EIA 48OU (ARM支架)", code: "C080040", ms: "MS2610030", qty: "4 套", date: "2027/1/21", status: "wip", owner: "Frank", origin: "", notes: "1/15 杭州出台灣檢驗完包裝出美國。" },
+      { id: "s-35", board: "sample", series: "ORW", model: "ORW 4OU (ARM支架)", code: "C080041", ms: "MS2610028", qty: "4 套", date: "2027/1/21", status: "wip", owner: "Frank", origin: "", notes: "1/15 杭州出台灣檢驗完包裝出美國。" },
+      { id: "s-36", board: "sample", series: "ORW", model: "ORW 3OU (ARM支架)", code: "C080044", ms: "MS2610026", qty: "4 套", date: "2027/1/21", status: "wip", owner: "Frank", origin: "", notes: "1/15 杭州出台灣檢驗完包裝出美國。" },
+
+      { id: "s-39", board: "sample", series: "OCP", model: "OCP 44OU (水冷)", code: "C080025", ms: "MS2607085", qty: "1 台", date: "2027/4/7", status: "wait", owner: "—", origin: "", notes: "等圖面；排定 EIA 系列結束後。" },
+      { id: "s-40", board: "sample", series: "OCP", model: "OCP 48OU (水冷)", code: "C080024", ms: "MS2607105", qty: "1 台", date: "2027/3/29", status: "wait", owner: "—", origin: "", notes: "等圖面；排定 EIA 系列結束後。" }
+    ];
+
+    const state = {
+      tab: "mp",         // 'sample' | 'mp' | 'stats' | 'audit'
+      series: "ALL",
+      search: "",
+      sampleItems: INITIAL_SAMPLE.slice(),
+      mpItems: INITIAL_MP.slice(),
+      editingId: null,
+      editingBoard: null
+    };
+
+    let seriesChartInst = null;
+    let originChartInst = null;
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    function saveStateSafe() {
+      try {
+        localStorage.setItem("jochu_kanban_v2", JSON.stringify({
+          sampleItems: state.sampleItems,
+          mpItems: state.mpItems
+        }));
+      } catch (e) {}
+    }
+
+    function updateKPIsAndBadges() {
+      const s = state.sampleItems;
+      const m = state.mpItems;
+      document.getElementById("badgeSample").textContent = s.length;
+      document.getElementById("badgeMP").textContent = m.length;
+      document.getElementById("kpiRed").textContent = s.filter(x => x.status === "hold").length;
+      document.getElementById("kpiGray").textContent = s.filter(x => x.status === "wait").length;
+      document.getElementById("kpiBlue").textContent = s.filter(x => x.status === "wip").length;
+      document.getElementById("kpiGreen").textContent = s.filter(x => x.status === "done").length;
+      document.getElementById("kpiGreenSub").textContent = `總樣品 ${s.length} 款 · 量產 ${m.length} 項`;
+      document.getElementById("headerMeta").textContent = `主管決策總覽 · 樣品 ${s.length} 款 / 量產 ${m.length} 項雙軌追蹤`;
+      document.getElementById("heroSubtitle").textContent = `四大系列 ${s.length} 款樣品與 ${m.length} 項量產排程即時總覽（K 欄有標明產地即算已開量產案）`;
+    }
+
+    function getFilteredList(board) {
+      const list = board === "mp" ? state.mpItems : state.sampleItems;
+      const q = state.search.trim().toLowerCase();
+      return list.filter(item => {
+        if (state.series !== "ALL" && item.series !== state.series) return false;
+        if (q) {
+          const hay = [item.model, item.code, item.ms, item.notes, item.owner, item.origin, item.qty].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderKanban(board) {
+      const container = document.getElementById("kanbanView");
+      const cols = board === "mp" ? MP_COLS : SAMPLE_COLS;
+      const total = board === "mp" ? state.mpItems.length : state.sampleItems.length;
+      const filtered = getFilteredList(board);
+
+      container.className = board === "mp"
+        ? "grid gap-4 grid-cols-1 md:grid-cols-3"
+        : "grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-4";
+
+      document.getElementById("countDisplay").textContent = `顯示 ${filtered.length} / ${total} 筆`;
+
+      container.innerHTML = cols.map(col => {
+        const items = filtered.filter(i => i.status === col.key);
+        return `
+          <div class="kanban-col rounded-xl p-3 flex flex-col gap-3" data-col="${col.key}" data-board="${board}">
+            <div class="flex items-center justify-between px-1 pb-2 border-b" style="border-color: var(--border-hair);">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full" style="background-color: ${col.color};"></span>
+                <span class="text-xs font-bold text-white">${col.label}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background-color: ${col.badgeBg}; color: ${col.color};">${items.length}</span>
+            </div>
+            <div class="flex flex-col gap-2.5 flex-1">
+              ${items.length ? items.map(item => `
+                <article draggable="true" data-id="${esc(item.id)}" data-board="${board}" class="card-box rounded-xl p-3.5 cursor-pointer flex flex-col gap-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded" style="background-color: rgba(197,164,126,0.14); color: var(--gold-light);">${board === "mp" ? "量產" : "樣品"} · ${esc(item.series)}</span>
+                    ${item.qty ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/10 text-gray-200 whitespace-nowrap">${esc(item.qty)}</span>` : ""}
+                  </div>
+                  <div class="text-sm font-bold text-white leading-snug">${esc(item.model)}</div>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-300 font-mono">
+                    <span>${esc(item.code || "—")}</span>
+                    <span class="text-gray-500">|</span>
+                    <span class="truncate max-w-[160px]" title="${esc(item.ms)}">${esc(item.ms || "—")}</span>
+                  </div>
+                  ${item.date ? `<div class="text-[11px] text-gray-400">關鍵日期：${esc(item.date)}</div>` : ""}
+                  ${item.notes ? `<div class="text-[11px] text-gray-300/90 leading-relaxed line-clamp-2">${esc(item.notes)}</div>` : ""}
+                  <div class="pt-2 mt-auto border-t flex items-center justify-between text-[11px]" style="border-color: var(--border-hair);">
+                    <span class="font-semibold" style="color: var(--gold);">${esc(item.owner || "—")} ${item.origin ? `· ${esc(item.origin)}` : "· 未填產地"}</span>
+                    <span class="text-gray-500">編輯</span>
+                  </div>
+                </article>
+              `).join("") : `<div class="text-center text-xs text-gray-500 py-8 border border-dashed rounded-lg" style="border-color: var(--border-hair);">無項目</div>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // 點擊卡片開啟編輯 Modal
+      container.querySelectorAll("article[data-id]").forEach(card => {
+        card.addEventListener("click", () => openEditModal(card.dataset.board, card.dataset.id));
+        card.addEventListener("dragstart", (e) => {
+          e.dataTransfer.setData("text/plain", JSON.stringify({ id: card.dataset.id, board: card.dataset.board }));
+        });
+      });
+
+      // 拖曳換欄位
+      container.querySelectorAll(".kanban-col").forEach(colEl => {
+        colEl.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          colEl.classList.add("drag-over");
+        });
+        colEl.addEventListener("dragleave", () => colEl.classList.remove("drag-over"));
+        colEl.addEventListener("drop", (e) => {
+          e.preventDefault();
+          colEl.classList.remove("drag-over");
+          try {
+            const payload = JSON.parse(e.dataTransfer.getData("text/plain"));
+            if (payload.board !== colEl.dataset.board) return;
+            const list = payload.board === "mp" ? state.mpItems : state.sampleItems;
+            const target = list.find(x => x.id === payload.id);
+            if (target && target.status !== colEl.dataset.col) {
+              target.status = colEl.dataset.col;
+              saveStateSafe();
+              render();
+              showToast(`已將「${target.model}」移動至新欄位`);
+            }
+          } catch (err) {}
+        });
+      });
+    }
+
+    function renderCharts() {
+      const labels = ["MGX", "EIA", "ORW", "OCP"];
+      const sampleCounts = labels.map(s => state.sampleItems.filter(x => x.series === s).length);
+      const mpCounts = labels.map(s => state.mpItems.filter(x => x.series === s).length);
+
+      const c1 = document.getElementById("seriesStatsChart").getContext("2d");
+      if (seriesChartInst) seriesChartInst.destroy();
+      seriesChartInst = new Chart(c1, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "樣品看板（款）", data: sampleCounts, backgroundColor: "#3b82f6", borderRadius: 5 },
+            { label: "量產看板（有產地）", data: mpCounts, backgroundColor: "#C5A47E", borderRadius: 5 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { ticks: { color: "#E5E7EB" }, grid: { color: "rgba(255,255,255,0.06)" } },
+            y: { beginAtZero: true, ticks: { color: "#E5E7EB", stepSize: 1 }, grid: { color: "rgba(255,255,255,0.06)" } }
+          },
+          plugins: { legend: { labels: { color: "#E5E7EB" } } }
+        }
+      });
+
+      const originMap = {};
+      state.mpItems.forEach(item => {
+        const k = item.origin || "未指定";
+        originMap[k] = (originMap[k] || 0) + 1;
+      });
+      const c2 = document.getElementById("originStatsChart").getContext("2d");
+      if (originChartInst) originChartInst.destroy();
+      originChartInst = new Chart(c2, {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(originMap),
+          datasets: [{
+            data: Object.values(originMap),
+            backgroundColor: ["#C5A47E", "#10b981", "#3b82f6", "#f59e0b"]
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { color: "#E5E7EB" } } }
+        }
+      });
+    }
+
+    function render() {
+      updateKPIsAndBadges();
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === state.tab);
+      });
+      document.querySelectorAll(".filter-pill").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.series === state.series);
+      });
+
+      const toolbar = document.getElementById("toolbarSection");
+      const kanban = document.getElementById("kanbanView");
+      const stats = document.getElementById("statsView");
+      const audit = document.getElementById("auditView");
+
+      toolbar.classList.toggle("hidden", state.tab === "stats" || state.tab === "audit");
+      kanban.classList.toggle("hidden", state.tab === "stats" || state.tab === "audit");
+      stats.classList.toggle("hidden", state.tab !== "stats");
+      audit.classList.toggle("hidden", state.tab !== "audit");
+
+      if (state.tab === "sample" || state.tab === "mp") {
+        renderKanban(state.tab);
+      } else if (state.tab === "stats") {
+        renderCharts();
+      }
+    }
+
+    function openEditModal(board, id) {
+      const list = board === "mp" ? state.mpItems : state.sampleItems;
+      const item = list.find(x => x.id === id);
+      if (!item) return;
+
+      state.editingBoard = board;
+      state.editingId = id;
+
+      document.getElementById("editModalBadge").textContent = `${board === "mp" ? "量產" : "樣品"} · ${item.series}${item.origin ? ` · ${item.origin}` : ""}`;
+      document.getElementById("editModalTitle").textContent = item.model;
+      document.getElementById("efCode").value = item.code || "";
+      document.getElementById("efMs").value = item.ms || "";
+      document.getElementById("efQty").value = item.qty || "";
+      document.getElementById("efDate").value = item.date || "";
+      document.getElementById("efNotes").value = item.notes || "";
+
+      const cols = board === "mp" ? MP_COLS : SAMPLE_COLS;
+      const sel = document.getElementById("efStatus");
+      sel.innerHTML = cols.map(c => `<option value="${c.key}">${c.label}</option>`).join("");
+      sel.value = item.status;
+
+      document.getElementById("editModal").classList.remove("hidden");
+    }
+
+    function closeEditModal() {
+      document.getElementById("editModal").classList.add("hidden");
+      state.editingBoard = null;
+      state.editingId = null;
+    }
+
+    function cellStr(v) {
+      if (v === undefined || v === null) return "";
+      if (v instanceof Date && !isNaN(v)) {
+        return `${v.getFullYear()}/${String(v.getMonth() + 1).padStart(2, "0")}/${String(v.getDate()).padStart(2, "0")}`;
+      }
+      return String(v).trim();
+    }
+
+    function importExcel(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const wb = XLSX.read(e.target.result, { type: "array", cellDates: true });
+          const sheetName = wb.SheetNames.includes("排程總表") ? "排程總表" : wb.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
+          let headerIdx = 1;
+          for (let i = 0; i < Math.min(10, rows.length); i++) {
+            const r = rows[i].map(x => String(x || "").trim());
+            if (r.includes("機種") && (r.includes("專案代碼") || r.includes("產地"))) {
+              headerIdx = i;
+              break;
+            }
+          }
+          const hdr = rows[headerIdx].map(x => String(x || "").trim());
+          const col = (kw, fb) => {
+            const idx = hdr.findIndex(h => h.includes(kw));
+            return idx >= 0 ? idx : fb;
+          };
+
+          const cSeq = col("排順", 0);
+          const cModel = col("機種", 2);
+          const cW = col("W", 3);
+          const cRU = col("RU", 4);
+          const cCode = col("專案代碼", 7);
+          const cOrigin = col("產地", 10);
+          const cMS = col("MS NO", 12);
+          const cRD = col("RD", 14);
+          const cSampleDone = col("樣品完成時間", 23);
+          const cQty = col("台數", 26);
+          const cProg = col("進度", 27);
+          const cNotes = col("其他事項", 33);
+          const cFirst = col("首批量需求", 37);
+
+          const newSamples = [];
+          const newMP = [];
+          let curSeries = "";
+
+          for (let i = headerIdx + 1; i < rows.length; i++) {
+            const r = rows[i];
+            const aVal = cellStr(r[cSeq]);
+            const model = cellStr(r[cModel]);
+            if (aVal && aVal.includes("系列") && !model) {
+              curSeries = aVal.replace(/系列/g, "").trim();
+              continue;
+            }
+            if (!model) continue;
+
+            const series = curSeries || model.split(/[\s(]/)[0];
+            const code = cellStr(r[cCode]);
+            const ms = cellStr(r[cMS]);
+            const origin = cellStr(r[cOrigin]);
+            const prog = cellStr(r[cProg]);
+            const notes = cellStr(r[cNotes]);
+            const firstBatch = cellStr(r[cFirst]);
+            const width = cellStr(r[cW]);
+            const ru = cellStr(r[cRU]);
+            const title = `${model.replace(/\n/g, " ")} ${width ? width + "W" : ""} ${ru}`.trim();
+            const uid = `${code || "NA"}_${(ms.split("\n")[0] || "NA")}_R${i + 1}`;
+
+            let sStatus = "wip";
+            if (code === "C080039" && notes.includes("滯留")) sStatus = "hold";
+            else if (prog.includes("等圖面")) sStatus = "wait";
+            else if (prog.includes("已完成") || prog.includes("已出貨") || prog === "完成") sStatus = "done";
+
+            newSamples.push({
+              id: "s-" + uid,
+              board: "sample",
+              series,
+              model: title,
+              code,
+              ms: ms.split("\n")[0] || ms,
+              qty: cellStr(r[cQty]) ? `${cellStr(r[cQty])} 台` : "",
+              date: cellStr(r[cSampleDone]).replace(/\n/g, " "),
+              status: sStatus,
+              owner: cellStr(r[cRD]) || "—",
+              origin,
+              notes: notes || prog
+            });
+
+            // 核心規則：K 欄（產地）有值才算已開量產案
+            if (origin.length > 0) {
+              let mStatus = "running";
+              if (!firstBatch && prog.includes("已完成")) mStatus = "plan";
+              if (notes.toUpperCase().includes("CLOSE") || prog === "完成") mStatus = "close";
+              newMP.push({
+                id: "mp-" + uid,
+                board: "mp",
+                series,
+                model: title,
+                code,
+                ms: ms.split("\n")[0] || ms,
+                qty: firstBatch || (cellStr(r[cQty]) ? `${cellStr(r[cQty])} 台` : ""),
+                date: cellStr(r[cSampleDone]).replace(/\n/g, " "),
+                status: mStatus,
+                owner: cellStr(r[cRD]) || "—",
+                origin,
+                notes: `${notes ? notes + " " : ""}(進度：${prog || "—"})`
+              });
+            }
+          }
+
+          if (!newSamples.length) throw new Error("未解析出任何機種資料");
+          state.sampleItems = newSamples;
+          state.mpItems = newMP;
+          document.getElementById("baseDateBadge").textContent = `匯入：${file.name.slice(0, 14)}`;
+          saveStateSafe();
+          render();
+          showToast(`匯入完成：樣品 ${newSamples.length} 款、量產 ${newMP.length} 項（依產地篩選）`);
+        } catch (err) {
+          showToast("匯入失敗：" + (err && err.message ? err.message : "格式不符"));
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // 事件綁定
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.tab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    document.querySelectorAll(".filter-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.series = btn.dataset.series;
+        render();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      if (state.tab === "sample" || state.tab === "mp") renderKanban(state.tab);
+    });
+
+    document.getElementById("closeEditBtn").addEventListener("click", closeEditModal);
+    document.getElementById("cancelEditBtn").addEventListener("click", closeEditModal);
+    document.getElementById("editModal").addEventListener("click", (e) => {
+      if (e.target.id === "editModal") closeEditModal();
+    });
+
+    document.getElementById("editForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const list = state.editingBoard === "mp" ? state.mpItems : state.sampleItems;
+      const item = list.find(x => x.id === state.editingId);
+      if (!item) return;
+      item.code = document.getElementById("efCode").value.trim();
+      item.ms = document.getElementById("efMs").value.trim();
+      item.qty = document.getElementById("efQty").value.trim();
+      item.date = document.getElementById("efDate").value.trim();
+      item.status = document.getElementById("efStatus").value;
+      item.notes = document.getElementById("efNotes").value.trim();
+      saveStateSafe();
+      closeEditModal();
+      render();
+      showToast("已儲存更新");
+    });
+
+    document.getElementById("deleteItemBtn").addEventListener("click", () => {
+      if (state.editingBoard === "mp") {
+        state.mpItems = state.mpItems.filter(x => x.id !== state.editingId);
+      } else {
+        state.sampleItems = state.sampleItems.filter(x => x.id !== state.editingId);
+      }
+      saveStateSafe();
+      closeEditModal();
+      render();
+      showToast("已刪除此筆項目");
+    });
+
+    document.getElementById("openAddBtn").addEventListener("click", () => {
+      document.getElementById("afType").value = state.tab === "sample" ? "sample" : "mp";
+      document.getElementById("addModal").classList.remove("hidden");
+    });
+    document.getElementById("closeAddBtn").addEventListener("click", () => document.getElementById("addModal").classList.add("hidden"));
+    document.getElementById("cancelAddBtn").addEventListener("click", () => document.getElementById("addModal").classList.add("hidden"));
+    document.getElementById("addModal").addEventListener("click", (e) => {
+      if (e.target.id === "addModal") document.getElementById("addModal").classList.add("hidden");
+    });
+
+    document.getElementById("addForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const board = document.getElementById("afType").value;
+      const newItem = {
+        id: `${board}-${Date.now()}`,
+        board,
+        series: document.getElementById("afSeries").value,
+        model: document.getElementById("afModel").value.trim(),
+        code: document.getElementById("afCode").value.trim(),
+        qty: document.getElementById("afQty").value.trim(),
+        ms: document.getElementById("afMs").value.trim(),
+        date: document.getElementById("afDate").value.trim(),
+        status: board === "mp" ? "plan" : "wip",
+        owner: "BARRY",
+        origin: board === "mp" ? "越南" : "",
+        notes: document.getElementById("afNotes").value.trim()
+      };
+      if (board === "mp") state.mpItems.push(newItem);
+      else state.sampleItems.push(newItem);
+      saveStateSafe();
+      document.getElementById("addForm").reset();
+      document.getElementById("addModal").classList.add("hidden");
+      state.tab = board;
+      render();
+      showToast("已新增項目至看板");
+    });
+
+    document.getElementById("excelInput").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) importExcel(f);
+      e.target.value = "";
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const payload = {
+        updatedAt: new Date().toISOString(),
+        rule: "K欄（產地）有值即算已開量產案；以 專案代碼+MS單號+列號 區分",
+        sampleItems: state.sampleItems,
+        mpItems: state.mpItems
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "jochu_kanban_data.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("已匯出 JSON 備份");
+    });
+
+    // 初始化
+    render();
+  </script>
+</body>
+</html>
